@@ -428,12 +428,14 @@ function markMouseInput() {
 
 function activatePenLayer() {
   markPenInput()
+  document.documentElement.classList.add('stylus-pen-hover')
   document.body.classList.add('stylus-pen-hover')
   if (!penActive.value) penActive.value = true
 }
 
 function deactivatePenLayer() {
   penHover = false
+  document.documentElement.classList.remove('stylus-pen-hover')
   document.body.classList.remove('stylus-pen-hover')
   if (penActive.value) penActive.value = false
 }
@@ -553,6 +555,15 @@ function onScroll() {
   scheduleRedraw()
 }
 
+/**
+ * 部分设备会把笔的拖动识别为原生平移（Pointer Events 的 preventDefault
+ * 不足以阻止滚动），这里再加一道 touchmove 兜底：笔书写期间拒绝默认滚动。
+ */
+function onTouchMove(event) {
+  if (activePointerId === null && !penHover) return
+  if (event.cancelable) event.preventDefault()
+}
+
 function onResize() {
   resizeCanvas()
 }
@@ -630,6 +641,7 @@ onMounted(() => {
   window.addEventListener('pointerup', onPointerUp, true)
   window.addEventListener('pointercancel', onPointerCancel, true)
   window.addEventListener('pointerout', onPointerOut, true)
+  window.addEventListener('touchmove', onTouchMove, { capture: true, passive: false })
 
   for (const type of COMPAT_MOUSE_EVENTS) {
     window.addEventListener(type, onCompatMouseEvent, true)
@@ -651,6 +663,7 @@ onUnmounted(() => {
   window.removeEventListener('pointerup', onPointerUp, true)
   window.removeEventListener('pointercancel', onPointerCancel, true)
   window.removeEventListener('pointerout', onPointerOut, true)
+  window.removeEventListener('touchmove', onTouchMove, { capture: true })
 
   for (const type of COMPAT_MOUSE_EVENTS) {
     window.removeEventListener(type, onCompatMouseEvent, true)
@@ -664,6 +677,7 @@ onUnmounted(() => {
 
   document.body.classList.remove(MOUSE_INPUT_CLASS)
   document.body.classList.remove('stylus-pen-hover')
+  document.documentElement.classList.remove('stylus-pen-hover')
 })
 </script>
 
@@ -788,6 +802,13 @@ onUnmounted(() => {
 
 :global(body.immersive-reading-active .stylus-ink-toolbar) {
   bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+}
+
+/* 笔悬停 / 书写期间禁用原生平移与下拉刷新，避免笔划被识别成滚动 */
+:global(html.stylus-pen-hover),
+:global(body.stylus-pen-hover) {
+  touch-action: none;
+  overscroll-behavior: none;
 }
 
 /* 笔悬停时，位于画布之上、无法被画布拦截的界面也不响应悬停 */
