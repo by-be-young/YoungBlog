@@ -98,6 +98,8 @@
       @open-display="openDisplayModal"
     />
 
+    <StylusInkLayer ref="inkLayerRef" :page-key="blog?.id || ''" />
+
     <ExportModal
       ref="exportModalRef"
       :markdown-content="rawMarkdown"
@@ -142,7 +144,7 @@
  * - 上一页/下一页/相似推荐在每次加载前全部复位，避免失败时残留旧文章数据。
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useBlogStore } from '@/shared/stores/blogStore'
 import { useI18nStore } from '@/shared/stores/i18nStore'
 import { useSettingsStore } from '@/shared/stores/settingsStore'
@@ -154,6 +156,7 @@ import TOC from '@/features/blog-detail/components/TOC.vue'
 import BlogContent from '@/features/blog-detail/components/BlogContent.vue'
 import PostNav from '@/features/blog-detail/components/PostNav.vue'
 import FloatingControls from '@/features/blog-detail/components/FloatingControls.vue'
+import StylusInkLayer from '@/features/blog-detail/components/StylusInkLayer.vue'
 import ExportModal from '@/features/blog-detail/components/ExportModal.vue'
 import DisplayModal from '@/features/blog-detail/components/DisplayModal.vue'
 import LicenseNotice from '@/shared/components/LicenseNotice.vue'
@@ -183,6 +186,7 @@ const similarBlog = ref(null)
 
 const exportModalRef = ref(null)
 const displayModalRef = ref(null)
+const inkLayerRef = ref(null)
 
 let loadToken = 0
 let mounted = true
@@ -476,9 +480,14 @@ watch(
     if (!id) return
     exportModalRef.value?.close()
     displayModalRef.value?.close()
+    inkLayerRef.value?.reset()
     loadBlog(String(id))
   },
 )
+
+onBeforeRouteLeave(() => {
+  inkLayerRef.value?.reset()
+})
 
 onUnmounted(() => {
   mounted = false

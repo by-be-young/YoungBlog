@@ -25,6 +25,7 @@ id → blogStore.getBlogById → fetch(resolveUrl(blog.contentFile))
 | `FloatingControls.vue` | 详情页浮动控制（沉浸、字号、导出等） |
 | `ExportModal.vue` | 导出 Markdown / 文本 |
 | `DisplayModal.vue` | 字号、行距等阅读参数 |
+| `StylusInkLayer.vue` | 触控笔迹层：笔书写、橡皮/撤销/清除，笔迹随滚动，离开页面即清空 |
 
 > `features/about` 复用了 `BlogContent.vue`，以保持与详情页一致的 Markdown 渲染效果。
 
@@ -34,6 +35,15 @@ id → blogStore.getBlogById → fetch(resolveUrl(blog.contentFile))
 - `exerciseMode` → `.md-task` 的隐藏 / 折叠 / 练习 / 展开。
 - `codeMode` → 代码块 `peek` / `collapse` / `expand`。
 - 切换由 `useSettings.apply(contentEl)` 落到 DOM。
+
+## 触控笔迹
+
+`StylusInkLayer.vue` 只响应 `pointerType === 'pen'`：
+
+- 笔按下 / 抬起 / 悬停不触发页面链接与按钮，鼠标与手指不受影响；
+- 笔迹以页面坐标保存，画布固定在视口并随滚动重绘；
+- 工具栏（画笔 / 橡皮 / 撤销 / 清除 / 保留）只能用鼠标或手指操作；
+- 笔迹只存内存，切换文章与离开详情页时清空，不做持久化。
 
 ## 修改提示
 
