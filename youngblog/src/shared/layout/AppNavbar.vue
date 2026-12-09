@@ -590,20 +590,28 @@ onUnmounted(() => {
   justify-content: center;
   gap: 8px;
   padding: 12px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(23, 34, 47, 0.1);
   border-radius: 14px;
-  background: linear-gradient(120deg,
-      rgba(255, 214, 232, 0.9),
-      rgba(232, 255, 244, 0.85) 55%,
-      rgba(243, 233, 255, 0.9));
-  color: #6b2b4a;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.92), rgba(253, 249, 242, 0.7));
+  color: #17222f;
   font-weight: 700;
   font-size: 0.98rem;
   cursor: pointer;
-  box-shadow: 0 10px 22px rgba(107, 43, 74, 0.08);
+  box-shadow:
+    0 12px 26px -20px rgba(23, 34, 47, 0.5),
+    0 1px 0 rgba(255, 255, 255, 0.8) inset;
   transition:
     transform 180ms ease,
+    border-color 180ms ease,
     box-shadow 180ms ease;
+}
+
+.nav-drawer-search i {
+  color: #c84070;
+}
+
+.nav-drawer-search:hover {
+  border-color: rgba(232, 93, 132, 0.28);
 }
 
 .nav-drawer-search:active {
