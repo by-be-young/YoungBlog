@@ -11,6 +11,7 @@ import './assets/styles/global.css'
 import './assets/styles/butterfly.css'
 import './assets/styles/responsive.css'
 import './assets/styles/search.css'
+import './assets/styles/modal.css'
 import 'highlight.js/styles/atom-one-dark.css'
 import 'katex/dist/katex.min.css'
 

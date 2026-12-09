@@ -203,6 +203,7 @@ const translations = {
         stats_total_count: '共：',
         stats_accuracy: '正确率：',
         // 导出弹窗
+        export_modal_eyebrow: '阅读工具 · 导出',
         export_modal_title: '导出',
         export_modal_close: '关闭导出弹窗',
         export_method_label: '导出方式',
@@ -220,6 +221,7 @@ const translations = {
         export_done_copy: '已复制',
         export_copy_failed: '复制失败',
         // 显示弹窗
+        display_modal_eyebrow: '阅读工具 · 显示',
         display_modal_title: '显示设置',
         display_modal_close: '关闭显示弹窗',
         display_exercise_label: '例题显示',
@@ -436,6 +438,7 @@ const translations = {
         stats_total_count: 'Total: ',
         stats_accuracy: 'Accuracy: ',
         // 导出弹窗
+        export_modal_eyebrow: 'Reading Tools · Export',
         export_modal_title: 'Export',
         export_modal_close: 'Close export dialog',
         export_method_label: 'Export Method',
@@ -453,6 +456,7 @@ const translations = {
         export_done_copy: 'Copied',
         export_copy_failed: 'Copy failed',
         // 显示弹窗
+        display_modal_eyebrow: 'Reading Tools · Display',
         display_modal_title: 'Display Settings',
         display_modal_close: 'Close display dialog',
         display_exercise_label: 'Exercise Display',
@@ -669,6 +673,7 @@ const translations = {
         stats_total_count: '全問：',
         stats_accuracy: '正解率：',
         // 导出弹窗
+        export_modal_eyebrow: '読書ツール · エクスポート',
         export_modal_title: 'エクスポート',
         export_modal_close: 'エクスポートを閉じる',
         export_method_label: 'エクスポート方法',
@@ -686,6 +691,7 @@ const translations = {
         export_done_copy: 'コピー完了',
         export_copy_failed: 'コピー失敗',
         // 显示弹窗
+        display_modal_eyebrow: '読書ツール · 表示',
         display_modal_title: '表示設定',
         display_modal_close: '表示設定を閉じる',
         display_exercise_label: '練習問題の表示',

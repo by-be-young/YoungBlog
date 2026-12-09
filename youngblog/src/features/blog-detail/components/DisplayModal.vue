@@ -1,52 +1,172 @@
 <template>
-  <div v-if="isOpen" id="displayModal" class="settings-modal display-modal" @click.self="close">
-      <div class="settings-modal-card display-modal-card" role="dialog" aria-modal="true" aria-labelledby="display-modal-title">
-        <button class="settings-modal-close" @click="close" :aria-label="i18n.t('display_modal_close')"><i class="fas fa-times" aria-hidden="true"></i></button>
-        <div class="settings-modal-content display-modal-content">
-          <section class="settings-section active display-section">
-            <h3 id="display-modal-title">{{ i18n.t('display_modal_title') }}</h3>
-            <div class="display-option-group">
-              <p class="display-option-label">{{ i18n.t('display_exercise_label') }}</p>
-              <div class="display-option-list" role="radiogroup" :aria-label="i18n.t('display_exercise_radiogroup')">
-                <label class="display-option-item"><input type="radio" name="display-exercise" value="hide" v-model="exerciseMode"> {{ i18n.t('display_exercise_hide') }}</label>
-                <label class="display-option-item"><input type="radio" name="display-exercise" value="collapse" v-model="exerciseMode"> {{ i18n.t('display_exercise_collapse') }}</label>
-                <label class="display-option-item"><input type="radio" name="display-exercise" value="practice" v-model="exerciseMode"> {{ i18n.t('display_exercise_practice') }}</label>
-                <label class="display-option-item"><input type="radio" name="display-exercise" value="expand" v-model="exerciseMode"> {{ i18n.t('display_exercise_expand') }}</label>
+  <Teleport to="body">
+    <Transition name="settings-modal-transition">
+      <div v-if="isOpen" id="displayModal" class="settings-modal display-modal" @click.self="close">
+        <div
+          ref="cardRef"
+          class="settings-modal-card display-modal-card"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="display-modal-title"
+          tabindex="-1"
+        >
+          <span class="settings-grip" aria-hidden="true"></span>
+
+          <header class="settings-head">
+            <span class="settings-head__badge" aria-hidden="true">
+              <i class="fas fa-eye"></i>
+            </span>
+            <div class="settings-head__text">
+              <p class="settings-head__eyebrow">
+                {{ i18n.t('display_modal_eyebrow') }}
+              </p>
+              <h2 id="display-modal-title" class="settings-head__title">
+                {{ i18n.t('display_modal_title') }}
+              </h2>
+            </div>
+            <button
+              class="settings-modal-close"
+              type="button"
+              :aria-label="i18n.t('display_modal_close')"
+              @click="close"
+            >
+              <i class="fas fa-times" aria-hidden="true"></i>
+            </button>
+          </header>
+
+          <div class="settings-modal-content display-modal-content">
+            <section class="settings-section active display-section">
+              <div class="display-option-group">
+                <header class="settings-section__head">
+                  <h3>{{ i18n.t('display_exercise_label') }}</h3>
+                </header>
+                <div
+                  class="display-option-list"
+                  role="radiogroup"
+                  :aria-label="i18n.t('display_exercise_radiogroup')"
+                >
+                  <label class="settings-option" :class="{ 'is-checked': exerciseMode === 'hide' }">
+                    <input
+                      type="radio"
+                      name="display-exercise"
+                      value="hide"
+                      v-model="exerciseMode"
+                    />
+                    <span class="settings-option__dot" aria-hidden="true"></span>
+                    <span class="settings-option__label">
+                      {{ i18n.t('display_exercise_hide') }}
+                    </span>
+                  </label>
+                  <label
+                    class="settings-option"
+                    :class="{ 'is-checked': exerciseMode === 'collapse' }"
+                  >
+                    <input
+                      type="radio"
+                      name="display-exercise"
+                      value="collapse"
+                      v-model="exerciseMode"
+                    />
+                    <span class="settings-option__dot" aria-hidden="true"></span>
+                    <span class="settings-option__label">
+                      {{ i18n.t('display_exercise_collapse') }}
+                    </span>
+                  </label>
+                  <label
+                    class="settings-option"
+                    :class="{ 'is-checked': exerciseMode === 'practice' }"
+                  >
+                    <input
+                      type="radio"
+                      name="display-exercise"
+                      value="practice"
+                      v-model="exerciseMode"
+                    />
+                    <span class="settings-option__dot" aria-hidden="true"></span>
+                    <span class="settings-option__label">
+                      {{ i18n.t('display_exercise_practice') }}
+                    </span>
+                  </label>
+                  <label
+                    class="settings-option"
+                    :class="{ 'is-checked': exerciseMode === 'expand' }"
+                  >
+                    <input
+                      type="radio"
+                      name="display-exercise"
+                      value="expand"
+                      v-model="exerciseMode"
+                    />
+                    <span class="settings-option__dot" aria-hidden="true"></span>
+                    <span class="settings-option__label">
+                      {{ i18n.t('display_exercise_expand') }}
+                    </span>
+                  </label>
+                </div>
               </div>
-            </div>
-            <div class="display-option-group">
-              <p class="display-option-label">{{ i18n.t('display_code_label') }}</p>
-              <div class="display-option-list" role="radiogroup" :aria-label="i18n.t('display_code_radiogroup')">
-                <label class="display-option-item"><input type="radio" name="display-code" value="peek" v-model="codeMode"> {{ i18n.t('display_code_peek') }}</label>
-                <label class="display-option-item"><input type="radio" name="display-code" value="expand" v-model="codeMode"> {{ i18n.t('display_code_expand') }}</label>
-                <label class="display-option-item"><input type="radio" name="display-code" value="collapse" v-model="codeMode"> {{ i18n.t('display_code_collapse') }}</label>
+
+              <div class="display-option-group">
+                <header class="settings-section__head">
+                  <h3>{{ i18n.t('display_code_label') }}</h3>
+                </header>
+                <div
+                  class="display-option-list"
+                  role="radiogroup"
+                  :aria-label="i18n.t('display_code_radiogroup')"
+                >
+                  <label class="settings-option" :class="{ 'is-checked': codeMode === 'peek' }">
+                    <input type="radio" name="display-code" value="peek" v-model="codeMode" />
+                    <span class="settings-option__dot" aria-hidden="true"></span>
+                    <span class="settings-option__label">
+                      {{ i18n.t('display_code_peek') }}
+                    </span>
+                  </label>
+                  <label class="settings-option" :class="{ 'is-checked': codeMode === 'expand' }">
+                    <input type="radio" name="display-code" value="expand" v-model="codeMode" />
+                    <span class="settings-option__dot" aria-hidden="true"></span>
+                    <span class="settings-option__label">
+                      {{ i18n.t('display_code_expand') }}
+                    </span>
+                  </label>
+                  <label class="settings-option" :class="{ 'is-checked': codeMode === 'collapse' }">
+                    <input type="radio" name="display-code" value="collapse" v-model="codeMode" />
+                    <span class="settings-option__dot" aria-hidden="true"></span>
+                    <span class="settings-option__label">
+                      {{ i18n.t('display_code_collapse') }}
+                    </span>
+                  </label>
+                </div>
               </div>
-            </div>
-            <div class="display-actions">
-              <button class="music-btn display-confirm-btn" @click="apply">
-                <i :class="displayIconClass"></i> {{ displayButtonText }}
-              </button>
-            </div>
-          </section>
+
+              <div class="display-actions">
+                <button class="settings-primary-btn" type="button" @click="apply">
+                  <i :class="displayIconClass" aria-hidden="true"></i>
+                  <span>{{ displayButtonText }}</span>
+                </button>
+              </div>
+            </section>
+          </div>
         </div>
       </div>
-    </div>
+    </Transition>
+  </Teleport>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useI18nStore } from '@/shared/stores/i18nStore'
 import { useSettingsStore } from '@/shared/stores/settingsStore'
 
 const i18n = useI18nStore()
 const settings = useSettingsStore()
 const isOpen = ref(false)
+const cardRef = ref(null)
 const exerciseMode = ref(settings.exerciseMode)
 const codeMode = ref(settings.codeMode)
 const displayButtonText = ref(i18n.get('display_apply'))
 const displayIconClass = ref('fas fa-check')
 
-function open() {
+async function open() {
   isOpen.value = true
   // 同步当前设置值
   exerciseMode.value = settings.exerciseMode
@@ -55,6 +175,8 @@ function open() {
   displayButtonText.value = i18n.get('display_apply')
   displayIconClass.value = 'fas fa-check'
   document.body.classList.add('display-modal-open')
+  await nextTick()
+  cardRef.value?.focus({ preventScroll: true })
 }
 
 function close() {
@@ -85,6 +207,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener('keydown', onKeyDown)
+  document.body.classList.remove('display-modal-open')
 })
 
 defineExpose({ open, close })
@@ -92,48 +215,31 @@ defineExpose({ open, close })
 
 <style>
 /* ==================================================
-   SECTION: 显示弹窗 (Display Modal) 专用样式
+   显示弹窗：外壳与选项样式来自 assets/styles/modal.css，
+   这里只保留显示设置的排版
    ================================================== */
 
-.settings-modal.display-modal {
-  z-index: 1210;
-  animation: display-modal-appear 0.28s ease;
-}
-@keyframes display-modal-appear {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.display-modal-card {
+.settings-modal-card.display-modal-card {
   width: min(620px, calc(100vw - 28px));
+  min-height: 0;
   max-height: min(82vh, 700px);
 }
 
-.display-modal-content {
-  min-height: 0;
+.settings-modal-content.display-modal-content {
   display: block;
+  min-height: 0;
 }
 
-.display-section {
+.settings-section.display-section {
   position: relative;
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
 }
 
-.display-section h3 {
-  margin: 0 0 14px;
-  color: #b57b00;
+.settings-section.display-section .settings-section__head {
+  margin-bottom: 0.15rem;
 }
 
-.display-option-group {
-  margin-bottom: 16px;
-}
-
-.display-option-label {
-  margin: 0 0 8px;
-  font-weight: 700;
-  color: #6f5300;
+.display-option-group + .display-option-group {
+  margin-top: 1.1rem;
 }
 
 .display-option-list {
@@ -141,77 +247,25 @@ defineExpose({ open, close })
   gap: 8px;
 }
 
-.display-option-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid rgba(181, 123, 0, 0.22);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.34);
-  cursor: pointer;
-  transition: background-color 0.18s ease, border-color 0.18s ease;
-}
-
-.display-option-item:hover {
-  border-color: rgba(181, 123, 0, 0.4);
-  background: rgba(255, 255, 255, 0.5);
-}
-
-.display-option-item input[type="radio"] {
-  accent-color: #b57b00;
-}
-
 .display-actions {
-  margin-top: 4px;
+  margin-top: 1.25rem;
   display: flex;
   justify-content: flex-end;
 }
 
-.display-confirm-btn {
-  min-width: 136px;
-}
-
-body.display-modal-open {
-  overflow: hidden;
-}
-
 /* 响应式适配 */
-@media (max-width: 768px) {
-  .display-modal-card {
-    width: min(620px, 100%);
-    height: auto;
-    max-height: min(86vh, 720px);
-  }
-
-  .display-modal-content {
-    padding: 14px;
-  }
-
-  .display-option-item {
-    align-items: flex-start;
+@media (max-width: 720px) {
+  .settings-modal-card.display-modal-card {
+    width: 100%;
+    max-height: min(92vh, 44rem);
   }
 
   .display-actions {
     justify-content: stretch;
   }
 
-  .display-confirm-btn {
+  .display-actions .settings-primary-btn {
     width: 100%;
-    justify-content: center;
-  }
-}
-
-@media (max-width: 460px) {
-  .display-option-item {
-    padding: 10px;
-    font-size: 0.95rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .display-option-item {
-    transition: none;
   }
 }
 </style>

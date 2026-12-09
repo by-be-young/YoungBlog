@@ -1,98 +1,178 @@
 <template>
-  <div v-if="isOpen" id="exportModal" class="settings-modal export-modal" @click.self="close">
-      <div class="settings-modal-card export-modal-card" role="dialog" aria-modal="true"
-        aria-labelledby="export-modal-title">
-        <button id="exportModalClose" class="settings-modal-close export-modal-close" :aria-label="i18n.t('export_modal_close')" @click="close">
-          <i class="fas fa-times" aria-hidden="true"></i>
-        </button>
-        <div class="settings-modal-content export-modal-content">
-          <section class="settings-section active export-section" id="export-section">
-            <h3 id="export-modal-title" data-i18n="export_modal_title">
-              {{ i18n.t('export_modal_title') }}
-            </h3>
-            <div class="export-option-group">
-              <p class="export-option-label" data-i18n="export_method_label">
-                {{ i18n.t('export_method_label') }}
+  <Teleport to="body">
+    <Transition name="settings-modal-transition">
+      <div v-if="isOpen" id="exportModal" class="settings-modal export-modal" @click.self="close">
+        <div
+          ref="cardRef"
+          class="settings-modal-card export-modal-card"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="export-modal-title"
+          tabindex="-1"
+        >
+          <span class="settings-grip" aria-hidden="true"></span>
+
+          <header class="settings-head">
+            <span class="settings-head__badge" aria-hidden="true">
+              <i class="fas fa-file-export"></i>
+            </span>
+            <div class="settings-head__text">
+              <p class="settings-head__eyebrow">
+                {{ i18n.t('export_modal_eyebrow') }}
               </p>
-              <div class="export-option-list" role="radiogroup" :aria-label="i18n.t('export_method_radiogroup')">
-                <label class="export-option-item">
-                  <input type="radio" name="export-method" value="download" v-model="exportMethod" />
-                  <i class="fas fa-download" aria-hidden="true"></i>
-                  <span data-i18n="export_method_download">
-                    {{ i18n.t('export_method_download') }}
-                  </span>
-                </label>
-                <label class="export-option-item">
-                  <input type="radio" name="export-method" value="copy" v-model="exportMethod" />
-                  <i class="fas fa-copy" aria-hidden="true"></i>
-                  <span data-i18n="export_method_copy">
-                    {{ i18n.t('export_method_copy') }}
-                  </span>
-                </label>
+              <h2 id="export-modal-title" class="settings-head__title">
+                {{ i18n.t('export_modal_title') }}
+              </h2>
+            </div>
+            <button
+              id="exportModalClose"
+              class="settings-modal-close"
+              type="button"
+              :aria-label="i18n.t('export_modal_close')"
+              @click="close"
+            >
+              <i class="fas fa-times" aria-hidden="true"></i>
+            </button>
+          </header>
+
+          <div class="settings-modal-content export-modal-content">
+            <section id="export-section" class="settings-section active export-section">
+              <div class="export-option-group">
+                <header class="settings-section__head">
+                  <h3>{{ i18n.t('export_method_label') }}</h3>
+                </header>
+                <div
+                  class="export-option-list"
+                  role="radiogroup"
+                  :aria-label="i18n.t('export_method_radiogroup')"
+                >
+                  <label
+                    class="settings-option"
+                    :class="{ 'is-checked': exportMethod === 'download' }"
+                  >
+                    <input
+                      type="radio"
+                      name="export-method"
+                      value="download"
+                      v-model="exportMethod"
+                    />
+                    <span class="settings-option__dot" aria-hidden="true"></span>
+                    <i class="fas fa-download" aria-hidden="true"></i>
+                    <span class="settings-option__label">
+                      {{ i18n.t('export_method_download') }}
+                    </span>
+                  </label>
+                  <label class="settings-option" :class="{ 'is-checked': exportMethod === 'copy' }">
+                    <input type="radio" name="export-method" value="copy" v-model="exportMethod" />
+                    <span class="settings-option__dot" aria-hidden="true"></span>
+                    <i class="fas fa-copy" aria-hidden="true"></i>
+                    <span class="settings-option__label">
+                      {{ i18n.t('export_method_copy') }}
+                    </span>
+                  </label>
+                </div>
               </div>
-            </div>
-            <div class="export-option-group">
-              <p class="export-option-label" data-i18n="export_exercise_label">
-                {{ i18n.t('export_exercise_label') }}
-              </p>
-              <div class="export-option-list" role="radiogroup" :aria-label="i18n.t('export_exercise_radiogroup')">
-                <label class="export-option-item">
-                  <input type="radio" name="exercise-mode" value="exclude" v-model="exerciseMode" />
-                  <span data-i18n="export_exercise_exclude">
-                    {{ i18n.t('export_exercise_exclude') }}
-                  </span>
-                </label>
-                <label class="export-option-item">
-                  <input type="radio" name="exercise-mode" value="normal" v-model="exerciseMode" />
-                  <span data-i18n="export_exercise_normal">
-                    {{ i18n.t('export_exercise_normal') }}
-                  </span>
-                </label>
-                <label class="export-option-item">
-                  <input type="radio" name="exercise-mode" value="source" v-model="exerciseMode" />
-                  <span data-i18n="export_exercise_source">
-                    {{ i18n.t('export_exercise_source') }}
-                  </span>
-                </label>
+
+              <div class="export-option-group">
+                <header class="settings-section__head">
+                  <h3>{{ i18n.t('export_exercise_label') }}</h3>
+                </header>
+                <div
+                  class="export-option-list"
+                  role="radiogroup"
+                  :aria-label="i18n.t('export_exercise_radiogroup')"
+                >
+                  <label
+                    class="settings-option"
+                    :class="{ 'is-checked': exerciseMode === 'exclude' }"
+                  >
+                    <input
+                      type="radio"
+                      name="exercise-mode"
+                      value="exclude"
+                      v-model="exerciseMode"
+                    />
+                    <span class="settings-option__dot" aria-hidden="true"></span>
+                    <span class="settings-option__label">
+                      {{ i18n.t('export_exercise_exclude') }}
+                    </span>
+                  </label>
+                  <label
+                    class="settings-option"
+                    :class="{ 'is-checked': exerciseMode === 'normal' }"
+                  >
+                    <input
+                      type="radio"
+                      name="exercise-mode"
+                      value="normal"
+                      v-model="exerciseMode"
+                    />
+                    <span class="settings-option__dot" aria-hidden="true"></span>
+                    <span class="settings-option__label">
+                      {{ i18n.t('export_exercise_normal') }}
+                    </span>
+                  </label>
+                  <label
+                    class="settings-option"
+                    :class="{ 'is-checked': exerciseMode === 'source' }"
+                  >
+                    <input
+                      type="radio"
+                      name="exercise-mode"
+                      value="source"
+                      v-model="exerciseMode"
+                    />
+                    <span class="settings-option__dot" aria-hidden="true"></span>
+                    <span class="settings-option__label">
+                      {{ i18n.t('export_exercise_source') }}
+                    </span>
+                  </label>
+                </div>
               </div>
-            </div>
-            <div class="export-actions">
-              <button id="exportModalConfirm" class="music-btn export-confirm-btn" type="button" @click="handleExport">
-                <i :class="exportIconClass" aria-hidden="true"></i>
-                <span data-i18n="export_confirm">
-                  {{ exportButtonText }}
-                </span>
-              </button>
-            </div>
-          </section>
+
+              <div class="export-actions">
+                <button
+                  id="exportModalConfirm"
+                  class="settings-primary-btn"
+                  type="button"
+                  @click="handleExport"
+                >
+                  <i :class="exportIconClass" aria-hidden="true"></i>
+                  <span>{{ exportButtonText }}</span>
+                </button>
+              </div>
+            </section>
+          </div>
         </div>
       </div>
-    </div>
+    </Transition>
+  </Teleport>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useI18nStore } from '@/shared/stores/i18nStore'
 
 const props = defineProps({
   markdownContent: {
     type: String,
-    default: ''
+    default: '',
   },
   mdSourcePath: {
     type: String,
-    default: ''
+    default: '',
   },
   articleTitle: {
     type: String,
-    default: 'post'
-  }
+    default: 'post',
+  },
 })
 
 const emit = defineEmits(['export-done', 'export-error'])
 
 const i18n = useI18nStore()
 const isOpen = ref(false)
+const cardRef = ref(null)
 const exportMethod = ref('download')
 const exerciseMode = ref('normal')
 const exportButtonText = ref(i18n.get('export_confirm'))
@@ -115,8 +195,7 @@ function normalizeExerciseMarkers(md) {
     .replace(/\[task\]/gi, '例题：')
     .replace(/\[answer\]/gi, '答案：')
     .replace(/\[analysis\]/gi, '解析：')
-  normalized = normalized
-    .replace(/\[(?:\\|\/)?(?:task|answer|analysis|question|options)\]/gi, '')
+  normalized = normalized.replace(/\[(?:\\|\/)?(?:task|answer|analysis|question|options)\]/gi, '')
   return normalized
 }
 
@@ -152,7 +231,7 @@ function getSourceFilename(titleFallback) {
     const sourcePath = (props.mdSourcePath || '').toString().replace(/\\/g, '/')
     const sourceName = sourcePath.split('/').pop()
     if (sourceName && /\.md$/i.test(sourceName)) return sourceName
-  } catch (_) {
+  } catch {
     // ignore
   }
   return titleFallback + '.md'
@@ -163,8 +242,8 @@ function downloadMarkdown(content, mode) {
     const clean = String(content || '')
     if (!clean.trim()) return false
     const title = props.articleTitle || 'post'
-    const safeTitle = title.replace(/[^a-z0-9\u4e00-\u9fa5_-]/ig, '_') || 'post'
-    const filename = mode === 'source' ? getSourceFilename(safeTitle) : (safeTitle + '.md')
+    const safeTitle = title.replace(/[^a-z0-9\u4e00-\u9fa5_-]/gi, '_') || 'post'
+    const filename = mode === 'source' ? getSourceFilename(safeTitle) : safeTitle + '.md'
     const blob = new Blob([clean], { type: 'text/markdown;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -198,7 +277,7 @@ async function copyMarkdown(content) {
   document.body.appendChild(ta)
   ta.focus()
   ta.select()
-  let copied = false
+  let copied
   try {
     copied = document.execCommand('copy')
   } finally {
@@ -237,13 +316,11 @@ async function handleExport() {
     return
   }
 
-  let copied = false
-  let msg = ''
+  let copied
+  let msg
   try {
     copied = await copyMarkdown(content)
-    msg = copied
-      ? (i18n.get('export_done_copy'))
-      : (i18n.get('export_copy_failed'))
+    msg = copied ? i18n.get('export_done_copy') : i18n.get('export_copy_failed')
   } catch (err) {
     console.error('copy markdown failed', err)
     copied = false
@@ -256,12 +333,14 @@ async function handleExport() {
   }
 }
 
-function open() {
+async function open() {
   isOpen.value = true
   // 重置按钮文本与图标
   exportButtonText.value = i18n.get('export_confirm')
   exportIconClass.value = 'fas fa-file-export'
   document.body.classList.add('export-modal-open')
+  await nextTick()
+  cardRef.value?.focus({ preventScroll: true })
 }
 
 function close() {
@@ -281,6 +360,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener('keydown', onKeyDown)
+  document.body.classList.remove('export-modal-open')
 })
 
 defineExpose({ open, close })
@@ -288,48 +368,31 @@ defineExpose({ open, close })
 
 <style>
 /* ==================================================
-   SECTION: 导出弹窗 (Export Modal) 专用样式
+   导出弹窗：外壳与选项样式来自 assets/styles/modal.css，
+   这里只保留导出内容的排版
    ================================================== */
 
-.settings-modal.export-modal {
-  z-index: 1210;
-  animation: export-modal-appear 0.28s ease;
-}
-@keyframes export-modal-appear {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.export-modal-card {
+.settings-modal-card.export-modal-card {
   width: min(620px, calc(100vw - 28px));
+  min-height: 0;
   max-height: min(82vh, 700px);
 }
 
-.export-modal-content {
-  min-height: 0;
+.settings-modal-content.export-modal-content {
   display: block;
+  min-height: 0;
 }
 
-.export-section {
+.settings-section.export-section {
   position: relative;
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
 }
 
-.export-section h3 {
-  margin: 0 0 14px;
-  color: #b57b00;
+.settings-section.export-section .settings-section__head {
+  margin-bottom: 0.15rem;
 }
 
-.export-option-group {
-  margin-bottom: 16px;
-}
-
-.export-option-label {
-  margin: 0 0 8px;
-  font-weight: 700;
-  color: #6f5300;
+.export-option-group + .export-option-group {
+  margin-top: 1.1rem;
 }
 
 .export-option-list {
@@ -337,77 +400,25 @@ defineExpose({ open, close })
   gap: 8px;
 }
 
-.export-option-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid rgba(181, 123, 0, 0.22);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.34);
-  cursor: pointer;
-  transition: background-color 0.18s ease, border-color 0.18s ease;
-}
-
-.export-option-item:hover {
-  border-color: rgba(181, 123, 0, 0.4);
-  background: rgba(255, 255, 255, 0.5);
-}
-
-.export-option-item input[type="radio"] {
-  accent-color: #b57b00;
-}
-
 .export-actions {
-  margin-top: 4px;
+  margin-top: 1.25rem;
   display: flex;
   justify-content: flex-end;
 }
 
-.export-confirm-btn {
-  min-width: 136px;
-}
-
-body.export-modal-open {
-  overflow: hidden;
-}
-
 /* 响应式适配 */
-@media (max-width: 768px) {
-  .export-modal-card {
-    width: min(620px, 100%);
-    height: auto;
-    max-height: min(86vh, 720px);
-  }
-
-  .export-modal-content {
-    padding: 14px;
-  }
-
-  .export-option-item {
-    align-items: flex-start;
+@media (max-width: 720px) {
+  .settings-modal-card.export-modal-card {
+    width: 100%;
+    max-height: min(92vh, 44rem);
   }
 
   .export-actions {
     justify-content: stretch;
   }
 
-  .export-confirm-btn {
+  .export-actions .settings-primary-btn {
     width: 100%;
-    justify-content: center;
-  }
-}
-
-@media (max-width: 460px) {
-  .export-option-item {
-    padding: 10px;
-    font-size: 0.95rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .export-option-item {
-    transition: none;
   }
 }
 </style>

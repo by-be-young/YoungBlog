@@ -264,138 +264,7 @@ onUnmounted(() => {
   border: 0;
 }
 
-.settings-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.25rem;
-  background: var(--notice-scrim);
-  backdrop-filter: blur(6px) saturate(1.05);
-  -webkit-backdrop-filter: blur(6px) saturate(1.05);
-  transition: opacity 0.26s ease;
-}
-
-.settings-modal-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(820px, calc(100vw - 2rem));
-  min-height: 24rem;
-  max-height: min(86vh, 720px);
-  overflow: hidden;
-  border-radius: 1.3rem;
-  outline: none;
-  background:
-    radial-gradient(120% 60% at 100% 0%, var(--notice-accent-wash), transparent 70%),
-    var(--notice-paper-solid);
-  border: 1px solid var(--notice-line);
-  box-shadow:
-    var(--notice-shadow),
-    0 1px 0 var(--notice-inset) inset;
-  transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.25, 1), opacity 0.26s ease;
-}
-
-.settings-modal-card::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 4px;
-  background: linear-gradient(90deg, var(--notice-gold), var(--notice-accent) 55%, var(--notice-accent-strong));
-  z-index: 2;
-}
-
-.settings-grip {
-  display: none;
-}
-
-/* ---------- 顶栏 ---------- */
-.settings-head {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  padding: 1.35rem 1.5rem 1rem;
-  border-bottom: 1px solid var(--notice-line);
-  background: linear-gradient(125deg, var(--notice-gold-soft) 0%, var(--notice-accent-200) 52%, var(--notice-accent-100) 100%);
-}
-
-.settings-head__badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 0.85rem;
-  background: linear-gradient(150deg, var(--notice-accent) 0%, var(--notice-accent-strong) 100%);
-  color: var(--notice-on-accent);
-  font-size: 1rem;
-  box-shadow:
-    0 8px 18px var(--notice-glow),
-    0 1px 0 var(--notice-inset) inset;
-}
-
-.settings-head__text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.settings-head__eyebrow {
-  margin: 0 0 0.25rem;
-  font-family: var(--font-ui, -apple-system, 'Segoe UI', 'PingFang SC', sans-serif);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--notice-accent-deep);
-}
-
-.settings-head__title {
-  margin: 0;
-  font-size: 1.16rem;
-  font-weight: 800;
-  color: var(--notice-ink);
-}
-
-.settings-modal-close {
-  flex-shrink: 0;
-  width: 2.2rem;
-  height: 2.2rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  border: 1px solid var(--notice-line);
-  background: var(--notice-paper);
-  color: var(--notice-ink-soft);
-  font-size: 0.9rem;
-  cursor: pointer;
-  transition: transform 0.18s ease, color 0.18s ease, background-color 0.18s ease;
-}
-
-.settings-modal-close:hover {
-  transform: rotate(90deg);
-  color: var(--notice-accent-deep);
-  background: var(--notice-paper-solid);
-}
-
-.settings-modal-close:focus-visible {
-  outline: 2px solid var(--notice-accent);
-  outline-offset: 2px;
-}
-
-/* ---------- 主体 ---------- */
-.settings-modal-content {
-  display: flex;
-  align-items: stretch;
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 1.15rem 1.5rem 1.05rem;
-  gap: 1.25rem;
-}
-
+/* ---------- 侧栏与内容 ---------- */
 .settings-sidebar {
   width: 10.5rem;
   flex-shrink: 0;
@@ -508,59 +377,6 @@ onUnmounted(() => {
   padding-left: 0.15rem;
 }
 
-.settings-section {
-  display: block;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  height: 0;
-  overflow: hidden;
-  transition: none;
-}
-
-.settings-section.active {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  height: auto;
-  max-height: 100%;
-  overflow-y: auto;
-  padding: 0 0.25rem 0.5rem 0;
-  scrollbar-width: thin;
-  scrollbar-color: var(--notice-accent-veil) transparent;
-}
-
-.settings-section.active::-webkit-scrollbar {
-  width: 6px;
-}
-
-.settings-section.active::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: var(--notice-accent-veil);
-}
-
-.settings-section__head {
-  margin: 0 0 1rem;
-}
-
-.settings-section__head h3 {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0 0 0.55rem;
-  font-size: 1.02rem;
-  font-weight: 800;
-  color: var(--notice-ink);
-}
-
-.settings-section__head h3::before {
-  content: '';
-  width: 0.2rem;
-  height: 0.92rem;
-  border-radius: 0.2rem;
-  background: linear-gradient(180deg, var(--notice-accent), var(--notice-accent-strong));
-}
-
 .settings-note {
   margin: 0;
   padding: 0.6rem 0.8rem;
@@ -578,67 +394,6 @@ onUnmounted(() => {
   grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
   gap: 0.6rem;
   margin-top: 0.9rem;
-}
-
-.settings-option {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.7rem 0.85rem;
-  border: 1px solid var(--notice-line);
-  border-radius: 0.72rem;
-  background: var(--notice-paper);
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--notice-ink);
-  cursor: pointer;
-  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
-}
-
-.settings-option:hover {
-  background: var(--notice-paper-solid);
-  border-color: var(--notice-accent-veil);
-  transform: translateY(-1px);
-}
-
-.settings-option.is-checked {
-  border-color: var(--notice-accent);
-  background: var(--notice-accent-100);
-  color: var(--notice-accent-deep);
-}
-
-.settings-option input[type='radio'] {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  pointer-events: none;
-}
-
-.settings-option__dot {
-  position: relative;
-  flex-shrink: 0;
-  width: 1.05rem;
-  height: 1.05rem;
-  border-radius: 50%;
-  border: 2px solid var(--notice-line-strong);
-  background: var(--notice-paper-solid);
-  transition: border-color 0.18s ease, background-color 0.18s ease;
-}
-
-.settings-option.is-checked .settings-option__dot {
-  border-color: var(--notice-accent-strong);
-  background: var(--notice-accent);
-  box-shadow: inset 0 0 0 3px var(--notice-paper-solid);
-}
-
-.settings-option:focus-within {
-  outline: 2px solid var(--notice-accent);
-  outline-offset: 2px;
-}
-
-.settings-option__label {
-  min-width: 0;
 }
 
 /* ---------- 音乐 ---------- */
@@ -834,68 +589,8 @@ onUnmounted(() => {
   text-align: right;
 }
 
-/* ---------- 过渡 ---------- */
-.settings-modal-transition-enter-from,
-.settings-modal-transition-leave-to {
-  opacity: 0;
-}
-
-.settings-modal-transition-enter-active,
-.settings-modal-transition-leave-active {
-  transition: opacity 0.26s ease;
-}
-
-.settings-modal-transition-enter-from .settings-modal-card,
-.settings-modal-transition-leave-to .settings-modal-card {
-  opacity: 0;
-  transform: translateY(14px) scale(0.965);
-}
-
-body.settings-modal-open {
-  overflow: hidden;
-}
-
 /* ---------- 响应式 ---------- */
 @media (max-width: 720px) {
-  .settings-modal {
-    align-items: flex-end;
-    padding: 0;
-  }
-
-  .settings-modal-card {
-    width: 100%;
-    height: auto;
-    max-height: min(92vh, 44rem);
-    border-radius: 1.35rem 1.35rem 0 0;
-    border-bottom: none;
-  }
-
-  .settings-grip {
-    display: block;
-    width: 2.4rem;
-    height: 0.28rem;
-    margin: 0.55rem auto 0.15rem;
-    border-radius: 999px;
-    background: var(--notice-line-strong);
-    flex-shrink: 0;
-  }
-
-  .settings-head {
-    padding: 0.75rem 1.1rem 0.85rem;
-  }
-
-  .settings-head__badge {
-    width: 2.2rem;
-    height: 2.2rem;
-    font-size: 0.9rem;
-  }
-
-  .settings-modal-content {
-    flex-direction: column;
-    gap: 0.85rem;
-    padding: 1rem 1.1rem 1.15rem;
-  }
-
   .settings-sidebar {
     width: 100%;
     flex-direction: row;
@@ -928,10 +623,6 @@ body.settings-modal-open {
     padding: 0.65rem 1.1rem calc(0.7rem + env(safe-area-inset-bottom, 0rem));
   }
 
-  .settings-section.active {
-    padding-right: 0.15rem;
-  }
-
   .language-options {
     grid-template-columns: 1fr;
   }
@@ -949,11 +640,6 @@ body.settings-modal-open {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .settings-modal-transition-enter-from .settings-modal-card,
-  .settings-modal-transition-leave-to .settings-modal-card {
-    transform: translateY(100%) scale(1);
-  }
 }
 
 @media (max-width: 420px) {
@@ -963,20 +649,6 @@ body.settings-modal-open {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .settings-modal,
-  .settings-modal-card,
-  .settings-modal-transition-enter-active,
-  .settings-modal-transition-leave-active {
-    transition: none;
-  }
-
-  .settings-modal-transition-enter-from .settings-modal-card,
-  .settings-modal-transition-leave-to .settings-modal-card {
-    transform: none;
-    opacity: 1;
-  }
-
-  .settings-option,
   .music-btn {
     transition: none;
   }
