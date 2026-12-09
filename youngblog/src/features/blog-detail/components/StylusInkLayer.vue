@@ -109,6 +109,8 @@ const ERASE_RADIUS = 18
 const SAMPLE_DISTANCE_SQ = 2.25
 const PEN_CLICK_GUARD_MS = 700
 const MOUSE_INPUT_CLASS = 'stylus-mouse-input'
+/** 画布总像素上限，避免高 DPI 大屏上整屏重绘拖慢主线程 */
+const MAX_CANVAS_PIXELS = 6000000
 
 const COMPAT_MOUSE_EVENTS = [
   'mousedown',
@@ -133,6 +135,8 @@ let activePointerId = null
 let erasing = false
 let eraserPoint = null
 let rafId = 0
+let activeRafId = 0
+let activeDrawnPoints = 0
 let penHover = false
 let lastPenAt = 0
 
@@ -144,7 +148,10 @@ function resizeCanvas() {
   const rect = canvas.getBoundingClientRect()
   const width = Math.max(1, Math.round(rect.width || window.innerWidth))
   const height = Math.max(1, Math.round(rect.height || window.innerHeight))
-  const ratio = Math.max(1, Math.min(window.devicePixelRatio || 1, 2))
+  let ratio = Math.max(1, Math.min(window.devicePixelRatio || 1, 2))
+  if (width * height * ratio * ratio > MAX_CANVAS_PIXELS) {
+    ratio = Math.max(1, Math.sqrt(MAX_CANVAS_PIXELS / (width * height)))
+  }
 
   cssWidth = width
   cssHeight = height
@@ -164,25 +171,115 @@ function scheduleRedraw() {
   })
 }
 
-function redraw() {
-  if (!ctx || !cssWidth || !cssHeight) return
+function scheduleActiveDraw() {
+  if (activeRafId) return
+  activeRafId = requestAnimationFrame(() => {
+    activeRafId = 0
+    drawActiveTail()
+  })
+}
 
-  const view = {
+function currentView() {
+  return {
     x: window.scrollX,
     y: window.scrollY,
     width: cssWidth,
     height: cssHeight,
   }
+}
+
+function redraw() {
+  if (!ctx || !cssWidth || !cssHeight) return
+
+  const view = currentView()
 
   ctx.clearRect(0, 0, cssWidth, cssHeight)
   for (const stroke of strokes) drawStroke(stroke, view)
-  if (activeStroke) drawStroke(activeStroke, view)
+  if (activeStroke) {
+    drawStroke(activeStroke, view)
+    activeDrawnPoints = activeStroke.points.length
+  } else {
+    activeDrawnPoints = 0
+  }
   if (eraserPoint) drawEraserPoint(eraserPoint, view)
 }
 
 function strokeWidth(stroke, point) {
   const pressure = point.pressure > 0 ? Math.min(point.pressure, 1) : 0.5
   return Math.max(0.7, stroke.width * (0.32 + pressure * 1.05))
+}
+
+function prepareInk(stroke) {
+  ctx.strokeStyle = stroke.color
+  ctx.fillStyle = stroke.color
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+}
+
+function drawDot(stroke, point, view) {
+  const x = point.x - view.x
+  const y = point.y - view.y
+  if (
+    x < -ERASE_RADIUS ||
+    y < -ERASE_RADIUS ||
+    x > view.width + ERASE_RADIUS ||
+    y > view.height + ERASE_RADIUS
+  ) {
+    return
+  }
+
+  ctx.lineWidth = strokeWidth(stroke, point)
+  ctx.beginPath()
+  ctx.arc(x, y, ctx.lineWidth / 2, 0, Math.PI * 2)
+  ctx.fill()
+}
+
+function drawSegment(stroke, from, to, view) {
+  const x1 = from.x - view.x
+  const y1 = from.y - view.y
+  const x2 = to.x - view.x
+  const y2 = to.y - view.y
+  const margin = 8
+
+  if (
+    (x1 < -margin && x2 < -margin) ||
+    (x1 > view.width + margin && x2 > view.width + margin) ||
+    (y1 < -margin && y2 < -margin) ||
+    (y1 > view.height + margin && y2 > view.height + margin)
+  ) {
+    return
+  }
+
+  ctx.lineWidth = (strokeWidth(stroke, from) + strokeWidth(stroke, to)) / 2
+  ctx.beginPath()
+  ctx.moveTo(x1, y1)
+  ctx.lineTo(x2, y2)
+  ctx.stroke()
+}
+
+/**
+ * 只补齐当前笔画尚未落屏的尾段。
+ * 书写时不再整屏清空重绘，避免长笔画把每一帧都拖成 O(总点数)。
+ */
+function drawActiveTail() {
+  if (!ctx || !activeStroke) return
+
+  const points = activeStroke.points
+  if (activeDrawnPoints >= points.length) return
+
+  const view = currentView()
+  prepareInk(activeStroke)
+
+  if (activeDrawnPoints === 0) {
+    drawDot(activeStroke, points[0], view)
+    activeDrawnPoints = 1
+  }
+
+  for (let index = activeDrawnPoints; index < points.length; index += 1) {
+    drawSegment(activeStroke, points[index - 1], points[index], view)
+  }
+
+  activeDrawnPoints = points.length
 }
 
 function drawStroke(stroke, view) {
@@ -199,26 +296,26 @@ function drawStroke(stroke, view) {
     return
   }
 
-  ctx.strokeStyle = stroke.color
-  ctx.fillStyle = stroke.color
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
+  prepareInk(stroke)
 
   if (points.length === 1) {
-    const point = points[0]
-    const x = point.x - view.x
-    const y = point.y - view.y
-    const width = strokeWidth(stroke, point)
-    ctx.beginPath()
-    ctx.arc(x, y, width / 2, 0, Math.PI * 2)
-    ctx.fill()
+    drawDot(stroke, points[0], view)
     return
   }
 
+  // 少量线段直接画；长笔画按线宽分桶，每桶只发一次 stroke()，
+  // 避免每个采样点都 beginPath/stroke 造成大量状态切换。
+  if (points.length < 24) {
+    for (let index = 1; index < points.length; index += 1) {
+      drawSegment(stroke, points[index - 1], points[index], view)
+    }
+    return
+  }
+
+  const buckets = new Map()
   for (let index = 1; index < points.length; index += 1) {
     const from = points[index - 1]
     const to = points[index]
-
     const x1 = from.x - view.x
     const y1 = from.y - view.y
     const x2 = to.x - view.x
@@ -233,10 +330,22 @@ function drawStroke(stroke, view) {
       continue
     }
 
-    ctx.lineWidth = (strokeWidth(stroke, from) + strokeWidth(stroke, to)) / 2
+    const width = Math.round(((strokeWidth(stroke, from) + strokeWidth(stroke, to)) / 2) * 2) / 2
+    let bucket = buckets.get(width)
+    if (!bucket) {
+      bucket = []
+      buckets.set(width, bucket)
+    }
+    bucket.push(x1, y1, x2, y2)
+  }
+
+  for (const [width, segments] of buckets) {
+    ctx.lineWidth = width
     ctx.beginPath()
-    ctx.moveTo(x1, y1)
-    ctx.lineTo(x2, y2)
+    for (let index = 0; index < segments.length; index += 4) {
+      ctx.moveTo(segments[index], segments[index + 1])
+      ctx.lineTo(segments[index + 2], segments[index + 3])
+    }
     ctx.stroke()
   }
 }
@@ -283,9 +392,10 @@ function beginStroke(event) {
     minY: point.y,
     maxY: point.y,
   }
+  activeDrawnPoints = 0
   activePointerId = event.pointerId
   capturePointer(event.pointerId)
-  scheduleRedraw()
+  scheduleActiveDraw()
 }
 
 function appendStrokePoint(event) {
@@ -309,7 +419,7 @@ function appendStrokePoint(event) {
     expandBounds(activeStroke, point)
   }
 
-  scheduleRedraw()
+  scheduleActiveDraw()
 }
 
 function capturePointer(pointerId) {
@@ -331,11 +441,14 @@ function releasePointer(pointerId) {
 
 function finishStroke() {
   const pointerId = activePointerId
+  const wasErasing = erasing
   activePointerId = null
   erasing = false
   eraserPoint = null
 
   if (activeStroke) {
+    // 落笔到抬笔之间可能还有未进 rAF 的尾段，先补画再归档
+    drawActiveTail()
     const stroke = activeStroke
     activeStroke = null
     if (stroke.points.length) {
@@ -344,8 +457,10 @@ function finishStroke() {
     }
   }
 
+  activeDrawnPoints = 0
   releasePointer(pointerId)
-  scheduleRedraw()
+  // 画笔抬笔无需整屏重绘；橡皮要清掉画布上的橡皮圈
+  if (wasErasing) scheduleRedraw()
 }
 
 /* ---------------- 橡皮擦 ---------------- */
@@ -581,6 +696,7 @@ function setTool(mode) {
 function undoStroke() {
   if (activeStroke) {
     activeStroke = null
+    activeDrawnPoints = 0
     scheduleRedraw()
     return
   }
@@ -594,6 +710,7 @@ function undoStroke() {
 function clearAll() {
   strokes = []
   activeStroke = null
+  activeDrawnPoints = 0
   eraserPoint = null
   hasInk.value = false
   scheduleRedraw()
@@ -606,6 +723,7 @@ function keepInk() {
 function resetInk() {
   strokes = []
   activeStroke = null
+  activeDrawnPoints = 0
   erasing = false
   eraserPoint = null
   activePointerId = null
@@ -652,6 +770,10 @@ onUnmounted(() => {
   if (rafId) {
     cancelAnimationFrame(rafId)
     rafId = 0
+  }
+  if (activeRafId) {
+    cancelAnimationFrame(activeRafId)
+    activeRafId = 0
   }
 
   window.removeEventListener('resize', onResize)
