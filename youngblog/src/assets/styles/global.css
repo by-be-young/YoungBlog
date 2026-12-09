@@ -128,8 +128,8 @@ body {
 }
 
 /* ========== 3.2 Font Awesome 图标按需子集 ==========
-   全量 solid/brands 字重约 235 KB，首屏只用到 47 个图标；
-   这里改用只含已用图标的 7 KB 子集，避免图标字体成为第二个体积瓶颈。 */
+   全量 solid/brands 字重约 235 KB，首屏只用到 48 个图标；
+   这里改用只含已用图标的 4.8 KB 子集，避免图标字体成为第二个体积瓶颈。 */
 @font-face {
     font-family: 'YoungBlog FA Solid';
     font-style: normal;
