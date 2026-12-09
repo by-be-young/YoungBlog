@@ -142,7 +142,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18nStore } from '@/shared/stores/i18nStore'
 import { useBlogStore } from '@/shared/stores/blogStore'
 import { resolveUrl } from '@/shared/utils/url'
@@ -192,6 +192,18 @@ const onHeroPointer = (event) => {
 
 /* ---------- 滚动入场 ---------- */
 let observer = null
+let revealSeq = 0
+const revealObserved = new WeakSet()
+
+const observeRevealItems = () => {
+  if (!observer) return
+  document.querySelectorAll('.home-page .reveal-item').forEach((el) => {
+    if (revealObserved.has(el)) return
+    revealObserved.add(el)
+    el.style.setProperty('--reveal-i', String(Math.min(revealSeq++, 8)))
+    observer.observe(el)
+  })
+}
 
 const setupReveal = () => {
   if (typeof window === 'undefined') return
@@ -209,14 +221,16 @@ const setupReveal = () => {
     { threshold: 0.12, rootMargin: '0px 0px -6% 0px' },
   )
 
-  nextTick(() => {
-    const items = document.querySelectorAll('.home-page .reveal-item')
-    items.forEach((el, index) => {
-      el.style.setProperty('--reveal-i', String(Math.min(index, 8)))
-      observer.observe(el)
-    })
-  })
+  nextTick(observeRevealItems)
 }
+
+// 博客数据在入场加载屏阶段异步写入，卡片比观察器晚一步渲染。
+// 数据到达后补挂观察，否则这些卡片会一直停在 opacity: 0（能点但看不见）。
+watch(
+  () => blogStore.blogs.length,
+  () => observeRevealItems(),
+  { flush: 'post' },
+)
 
 onMounted(() => {
   if (!blogStore.blogs.length) {
