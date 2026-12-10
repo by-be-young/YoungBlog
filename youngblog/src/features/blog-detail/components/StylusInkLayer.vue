@@ -10,6 +10,7 @@
     <div
       v-if="toolbarVisible"
       class="stylus-ink-toolbar"
+      :class="{ 'is-pen-input': penActive }"
       role="toolbar"
       :aria-label="i18n.get('stylus_ink_toolbar')"
     >
@@ -108,7 +109,6 @@ const INK_WIDTH = 2.3
 const ERASE_RADIUS = 18
 const SAMPLE_DISTANCE_SQ = 2.25
 const PEN_CLICK_GUARD_MS = 700
-const MOUSE_INPUT_CLASS = 'stylus-mouse-input'
 /** 画布总像素上限，避免高 DPI 大屏上整屏重绘拖慢主线程 */
 const MAX_CANVAS_PIXELS = 6000000
 
@@ -135,10 +135,11 @@ let activePointerId = null
 let erasing = false
 let eraserPoint = null
 let rafId = 0
-let activeRafId = 0
 let activeDrawnPoints = 0
 let penHover = false
+let rawPainted = false
 let lastPenAt = 0
+let strokeScrollLock = null
 
 /* ---------------- 画布尺寸与重绘 ---------------- */
 function resizeCanvas() {
@@ -146,8 +147,12 @@ function resizeCanvas() {
   if (!canvas || !ctx) return
 
   const rect = canvas.getBoundingClientRect()
-  const width = Math.max(1, Math.round(rect.width || window.innerWidth))
-  const height = Math.max(1, Math.round(rect.height || window.innerHeight))
+  const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 1
+  const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 1
+  // 画布永远不超过视口：祖先带 transform 时 getBoundingClientRect 会偏大，
+  // 直接把画布放大成整篇文章的高度会让每一帧的光栅化成本失控。
+  const width = Math.max(1, Math.min(Math.round(rect.width) || viewportWidth, viewportWidth))
+  const height = Math.max(1, Math.min(Math.round(rect.height) || viewportHeight, viewportHeight))
   let ratio = Math.max(1, Math.min(window.devicePixelRatio || 1, 2))
   if (width * height * ratio * ratio > MAX_CANVAS_PIXELS) {
     ratio = Math.max(1, Math.sqrt(MAX_CANVAS_PIXELS / (width * height)))
@@ -168,14 +173,6 @@ function scheduleRedraw() {
   rafId = requestAnimationFrame(() => {
     rafId = 0
     redraw()
-  })
-}
-
-function scheduleActiveDraw() {
-  if (activeRafId) return
-  activeRafId = requestAnimationFrame(() => {
-    activeRafId = 0
-    drawActiveTail()
   })
 }
 
@@ -234,27 +231,51 @@ function drawDot(stroke, point, view) {
   ctx.fill()
 }
 
-function drawSegment(stroke, from, to, view) {
-  const x1 = from.x - view.x
-  const y1 = from.y - view.y
-  const x2 = to.x - view.x
-  const y2 = to.y - view.y
+/**
+ * 把 [fromIndex, points.length) 区间的线段批量落屏。
+ * 同一线宽的所有线段合并成一条路径、只发一次 stroke()，
+ * 笔的原始事件频率很高，逐段 stroke 会把主线程压满。
+ */
+function paintSegments(stroke, fromIndex, view) {
+  const points = stroke.points
   const margin = 8
+  const buckets = new Map()
 
-  if (
-    (x1 < -margin && x2 < -margin) ||
-    (x1 > view.width + margin && x2 > view.width + margin) ||
-    (y1 < -margin && y2 < -margin) ||
-    (y1 > view.height + margin && y2 > view.height + margin)
-  ) {
-    return
+  for (let index = fromIndex; index < points.length; index += 1) {
+    const from = points[index - 1]
+    const to = points[index]
+    const x1 = from.x - view.x
+    const y1 = from.y - view.y
+    const x2 = to.x - view.x
+    const y2 = to.y - view.y
+
+    if (
+      (x1 < -margin && x2 < -margin) ||
+      (x1 > view.width + margin && x2 > view.width + margin) ||
+      (y1 < -margin && y2 < -margin) ||
+      (y1 > view.height + margin && y2 > view.height + margin)
+    ) {
+      continue
+    }
+
+    const width = Math.round(((strokeWidth(stroke, from) + strokeWidth(stroke, to)) / 2) * 2) / 2
+    let segments = buckets.get(width)
+    if (!segments) {
+      segments = []
+      buckets.set(width, segments)
+    }
+    segments.push(x1, y1, x2, y2)
   }
 
-  ctx.lineWidth = (strokeWidth(stroke, from) + strokeWidth(stroke, to)) / 2
-  ctx.beginPath()
-  ctx.moveTo(x1, y1)
-  ctx.lineTo(x2, y2)
-  ctx.stroke()
+  for (const [width, segments] of buckets) {
+    ctx.lineWidth = width
+    ctx.beginPath()
+    for (let index = 0; index < segments.length; index += 4) {
+      ctx.moveTo(segments[index], segments[index + 1])
+      ctx.lineTo(segments[index + 2], segments[index + 3])
+    }
+    ctx.stroke()
+  }
 }
 
 /**
@@ -269,16 +290,18 @@ function drawActiveTail() {
 
   const view = currentView()
   prepareInk(activeStroke)
+  if (points.length === 1) {
+    drawDot(activeStroke, points[0], view)
+    activeDrawnPoints = 1
+    return
+  }
 
   if (activeDrawnPoints === 0) {
     drawDot(activeStroke, points[0], view)
     activeDrawnPoints = 1
   }
 
-  for (let index = activeDrawnPoints; index < points.length; index += 1) {
-    drawSegment(activeStroke, points[index - 1], points[index], view)
-  }
-
+  paintSegments(activeStroke, activeDrawnPoints, view)
   activeDrawnPoints = points.length
 }
 
@@ -303,51 +326,7 @@ function drawStroke(stroke, view) {
     return
   }
 
-  // 少量线段直接画；长笔画按线宽分桶，每桶只发一次 stroke()，
-  // 避免每个采样点都 beginPath/stroke 造成大量状态切换。
-  if (points.length < 24) {
-    for (let index = 1; index < points.length; index += 1) {
-      drawSegment(stroke, points[index - 1], points[index], view)
-    }
-    return
-  }
-
-  const buckets = new Map()
-  for (let index = 1; index < points.length; index += 1) {
-    const from = points[index - 1]
-    const to = points[index]
-    const x1 = from.x - view.x
-    const y1 = from.y - view.y
-    const x2 = to.x - view.x
-    const y2 = to.y - view.y
-
-    if (
-      (x1 < -margin && x2 < -margin) ||
-      (x1 > view.width + margin && x2 > view.width + margin) ||
-      (y1 < -margin && y2 < -margin) ||
-      (y1 > view.height + margin && y2 > view.height + margin)
-    ) {
-      continue
-    }
-
-    const width = Math.round(((strokeWidth(stroke, from) + strokeWidth(stroke, to)) / 2) * 2) / 2
-    let bucket = buckets.get(width)
-    if (!bucket) {
-      bucket = []
-      buckets.set(width, bucket)
-    }
-    bucket.push(x1, y1, x2, y2)
-  }
-
-  for (const [width, segments] of buckets) {
-    ctx.lineWidth = width
-    ctx.beginPath()
-    for (let index = 0; index < segments.length; index += 4) {
-      ctx.moveTo(segments[index], segments[index + 1])
-      ctx.lineTo(segments[index + 2], segments[index + 3])
-    }
-    ctx.stroke()
-  }
+  paintSegments(stroke, 1, view)
 }
 
 function drawEraserPoint(point, view) {
@@ -393,33 +372,51 @@ function beginStroke(event) {
     maxY: point.y,
   }
   activeDrawnPoints = 0
+  rawPainted = false
   activePointerId = event.pointerId
+  strokeScrollLock = { x: window.scrollX, y: window.scrollY }
   capturePointer(event.pointerId)
-  scheduleActiveDraw()
+  drawActiveTail()
 }
 
+/**
+ * 把一个指针事件（含合并事件）里的采样点追加进当前笔画，返回新增点数。
+ * 滚动偏移每个事件只读一次，避免逐点访问 window 造成额外开销。
+ */
 function appendStrokePoint(event) {
-  if (!activeStroke) return
+  if (!activeStroke) return 0
 
   const coalesced =
     typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : []
   const samples = coalesced.length ? coalesced : [event]
+  const offsetX = window.scrollX
+  const offsetY = window.scrollY
+  const points = activeStroke.points
+  let last = points.length ? points[points.length - 1] : null
+  let added = 0
 
   for (const sample of samples) {
-    const point = pagePoint(sample)
-    const last = activeStroke.points[activeStroke.points.length - 1]
+    const x = sample.clientX + offsetX
+    const y = sample.clientY + offsetY
 
     if (last) {
-      const dx = point.x - last.x
-      const dy = point.y - last.y
+      const dx = x - last.x
+      const dy = y - last.y
       if (dx * dx + dy * dy < SAMPLE_DISTANCE_SQ) continue
     }
 
-    activeStroke.points.push(point)
+    const point = {
+      x,
+      y,
+      pressure: typeof sample.pressure === 'number' ? sample.pressure : 0,
+    }
+    points.push(point)
     expandBounds(activeStroke, point)
+    last = point
+    added += 1
   }
 
-  scheduleActiveDraw()
+  return added
 }
 
 function capturePointer(pointerId) {
@@ -447,7 +444,7 @@ function finishStroke() {
   eraserPoint = null
 
   if (activeStroke) {
-    // 落笔到抬笔之间可能还有未进 rAF 的尾段，先补画再归档
+    // 落笔到抬笔之间可能还有未落屏的尾段，先补画再归档
     drawActiveTail()
     const stroke = activeStroke
     activeStroke = null
@@ -458,6 +455,8 @@ function finishStroke() {
   }
 
   activeDrawnPoints = 0
+  rawPainted = false
+  strokeScrollLock = null
   releasePointer(pointerId)
   // 画笔抬笔无需整屏重绘；橡皮要清掉画布上的橡皮圈
   if (wasErasing) scheduleRedraw()
@@ -523,35 +522,48 @@ function startErasing(event) {
   activePointerId = event.pointerId
   erasing = true
   eraserPoint = pagePoint(event)
+  strokeScrollLock = { x: window.scrollX, y: window.scrollY }
   capturePointer(event.pointerId)
   eraseAt(eraserPoint)
   scheduleRedraw()
 }
 
 /* ---------------- 指针事件 ---------------- */
-function markPenInput() {
-  if (document.body.classList.contains(MOUSE_INPUT_CLASS)) {
-    document.body.classList.remove(MOUSE_INPUT_CLASS)
-  }
-}
+let guardElements = null
+let guardApplied = false
 
-function markMouseInput() {
-  if (!document.body.classList.contains(MOUSE_INPUT_CLASS)) {
-    document.body.classList.add(MOUSE_INPUT_CLASS)
+/**
+ * 笔悬停时，位于画布之上、无法被画布拦截的界面也不响应悬停。
+ * 只改这两个元素的行内样式：给 body 加类会让浏览器重算整篇文档的样式，
+ * 这个页面有两万多个元素，一次重算 200ms 以上，落笔会明显卡住。
+ */
+function setHoverGuard(on) {
+  if (guardApplied === on) return
+  guardApplied = on
+
+  if (!guardElements) {
+    guardElements = ['.navbar', '.immersive-exit-fab']
+      .map((selector) => document.querySelector(selector))
+      .filter(Boolean)
   }
+
+  const value = on ? 'none' : ''
+  for (const el of guardElements) {
+    if (el.isConnected && el.style.pointerEvents !== value) el.style.pointerEvents = value
+  }
+
+  // 沉浸模式等界面可能稍后才挂载，下次激活时重新查找
+  if (on && guardElements.length < 2) guardElements = null
 }
 
 function activatePenLayer() {
-  markPenInput()
-  document.documentElement.classList.add('stylus-pen-hover')
-  document.body.classList.add('stylus-pen-hover')
+  setHoverGuard(true)
   if (!penActive.value) penActive.value = true
 }
 
 function deactivatePenLayer() {
   penHover = false
-  document.documentElement.classList.remove('stylus-pen-hover')
-  document.body.classList.remove('stylus-pen-hover')
+  setHoverGuard(false)
   if (penActive.value) penActive.value = false
 }
 
@@ -559,12 +571,16 @@ function isEraserButton(event) {
   return event.button === 5 || (event.buttons & 32) === 32
 }
 
+function eraseFollow(event) {
+  const next = pagePoint(event)
+  const previous = eraserPoint || next
+  eraseAlong(previous, next)
+}
+
 function onPointerDown(event) {
   if (event.pointerType === 'pen') {
     event.preventDefault()
     event.stopImmediatePropagation()
-
-    markPenInput()
     lastPenAt = performance.now()
     penHover = true
     activatePenLayer()
@@ -583,8 +599,6 @@ function onPointerDown(event) {
     }
     return
   }
-
-  markMouseInput()
   penHover = false
   lastPenAt = 0
   if (penActive.value && activePointerId === null) {
@@ -596,30 +610,45 @@ function onPointerMove(event) {
   if (event.pointerType === 'pen') {
     event.preventDefault()
     event.stopImmediatePropagation()
-
-    markPenInput()
     lastPenAt = performance.now()
     penHover = true
     activatePenLayer()
 
     if (event.pointerId !== activePointerId) return
+    // 已经有 pointerrawupdate 实时补点，这里不再重复采样
+    if (rawPainted) return
 
     if (erasing) {
-      const next = pagePoint(event)
-      const previous = eraserPoint || next
-      eraseAlong(previous, next)
+      eraseFollow(event)
       return
     }
 
-    appendStrokePoint(event)
+    if (appendStrokePoint(event) > 0) drawActiveTail()
     return
   }
-
-  markMouseInput()
   penHover = false
   lastPenAt = 0
   if (penActive.value && activePointerId === null) {
     deactivatePenLayer()
+  }
+}
+
+/**
+ * pointerrawupdate 不受帧对齐限制，事件一产生就派发，
+ * 比 pointermove 少 10ms 左右的排队延迟，是低延迟手写的标准入口。
+ */
+function onPointerRawUpdate(event) {
+  if (event.pointerType !== 'pen') return
+  if (activePointerId === null || event.pointerId !== activePointerId) return
+
+  if (erasing) {
+    eraseFollow(event)
+    return
+  }
+
+  if (appendStrokePoint(event) > 0) {
+    rawPainted = true
+    drawActiveTail()
   }
 }
 
@@ -632,10 +661,22 @@ function onPointerUp(event) {
   lastPenAt = performance.now()
   penHover = true
 
-  if (event.pointerId === activePointerId) finishStroke()
+  if (event.pointerId === activePointerId) {
+    if (!erasing && activeStroke) {
+      // 补上抬笔瞬间的位置，避免笔画末尾被截断
+      appendStrokePoint(event)
+      drawActiveTail()
+    }
+    finishStroke()
+  }
 }
 
 function onPointerCancel(event) {
+  if (event.pointerType !== 'pen') return
+  if (event.pointerId === activePointerId) finishStroke()
+}
+
+function onLostPointerCapture(event) {
   if (event.pointerType !== 'pen') return
   if (event.pointerId === activePointerId) finishStroke()
 }
@@ -666,15 +707,26 @@ function onCompatMouseEvent(event) {
 }
 
 function onScroll() {
+  // 书写过程中页面被误判成平移时立即复位，保证笔迹留在文章上
+  if (strokeScrollLock && activePointerId !== null) {
+    const { x, y } = strokeScrollLock
+    if (Math.abs(window.scrollX - x) > 1 || Math.abs(window.scrollY - y) > 1) {
+      window.scrollTo({ left: x, top: y, behavior: 'instant' })
+      return
+    }
+  }
+
   if (!strokes.length && !activeStroke) return
   scheduleRedraw()
 }
 
 /**
  * 部分设备会把笔的拖动识别为原生平移（Pointer Events 的 preventDefault
- * 不足以阻止滚动），这里再加一道 touchmove 兜底：笔书写期间拒绝默认滚动。
+ * 不足以阻止滚动），这里用非 passive 的 touchmove 兜底：
+ * 笔在感应范围内或正在书写时拒绝默认手势。
+ * 不拦 touchstart，避免把随后的手指点击一并吞掉。
  */
-function onTouchMove(event) {
+function onTouchGuard(event) {
   if (activePointerId === null && !penHover) return
   if (event.cancelable) event.preventDefault()
 }
@@ -747,7 +799,6 @@ onMounted(() => {
   if (!canvas) return
 
   ctx = canvas.getContext('2d')
-  markMouseInput()
   resizeCanvas()
 
   window.addEventListener('resize', onResize)
@@ -759,7 +810,9 @@ onMounted(() => {
   window.addEventListener('pointerup', onPointerUp, true)
   window.addEventListener('pointercancel', onPointerCancel, true)
   window.addEventListener('pointerout', onPointerOut, true)
-  window.addEventListener('touchmove', onTouchMove, { capture: true, passive: false })
+  window.addEventListener('lostpointercapture', onLostPointerCapture, true)
+  window.addEventListener('pointerrawupdate', onPointerRawUpdate, true)
+  window.addEventListener('touchmove', onTouchGuard, { capture: true, passive: false })
 
   for (const type of COMPAT_MOUSE_EVENTS) {
     window.addEventListener(type, onCompatMouseEvent, true)
@@ -771,10 +824,6 @@ onUnmounted(() => {
     cancelAnimationFrame(rafId)
     rafId = 0
   }
-  if (activeRafId) {
-    cancelAnimationFrame(activeRafId)
-    activeRafId = 0
-  }
 
   window.removeEventListener('resize', onResize)
   window.removeEventListener('orientationchange', onResize)
@@ -785,7 +834,9 @@ onUnmounted(() => {
   window.removeEventListener('pointerup', onPointerUp, true)
   window.removeEventListener('pointercancel', onPointerCancel, true)
   window.removeEventListener('pointerout', onPointerOut, true)
-  window.removeEventListener('touchmove', onTouchMove, { capture: true })
+  window.removeEventListener('lostpointercapture', onLostPointerCapture, true)
+  window.removeEventListener('pointerrawupdate', onPointerRawUpdate, true)
+  window.removeEventListener('touchmove', onTouchGuard, { capture: true })
 
   for (const type of COMPAT_MOUSE_EVENTS) {
     window.removeEventListener(type, onCompatMouseEvent, true)
@@ -797,9 +848,8 @@ onUnmounted(() => {
   eraserPoint = null
   ctx = null
 
-  document.body.classList.remove(MOUSE_INPUT_CLASS)
-  document.body.classList.remove('stylus-pen-hover')
-  document.documentElement.classList.remove('stylus-pen-hover')
+  setHoverGuard(false)
+  guardElements = null
 })
 </script>
 
@@ -907,12 +957,13 @@ onUnmounted(() => {
   background: rgba(66, 83, 106, 0.16);
 }
 
-:global(body:not(.stylus-mouse-input) .ink-btn:hover:not(:disabled)) {
+/* 笔在感应范围内时，工具栏不响应悬停高亮（笔本身点不到按钮，只用鼠标/手指操作） */
+.stylus-ink-toolbar.is-pen-input .ink-btn:hover:not(:disabled) {
   background: transparent;
   color: inherit;
 }
 
-:global(body:not(.stylus-mouse-input) .ink-btn.is-on) {
+.stylus-ink-toolbar.is-pen-input .ink-btn.is-on {
   background: linear-gradient(
     135deg,
     rgba(255, 210, 226, 0.9),
@@ -924,22 +975,6 @@ onUnmounted(() => {
 
 :global(body.immersive-reading-active .stylus-ink-toolbar) {
   bottom: calc(86px + env(safe-area-inset-bottom, 0px));
-}
-
-/* 笔悬停 / 书写期间禁用原生平移与下拉刷新，避免笔划被识别成滚动 */
-:global(html.stylus-pen-hover),
-:global(body.stylus-pen-hover) {
-  touch-action: none;
-  overscroll-behavior: none;
-}
-
-/* 笔悬停时，位于画布之上、无法被画布拦截的界面也不响应悬停 */
-:global(body.stylus-pen-hover .navbar) {
-  pointer-events: none;
-}
-
-:global(body.stylus-pen-hover .immersive-exit-fab) {
-  pointer-events: none;
 }
 
 @keyframes stylus-ink-toolbar-in {
