@@ -37,10 +37,28 @@ export function useMermaid() {
         if (!loaded) return
 
         if (!mermaidInitialized) {
+            /**
+             * 视觉对齐 Obsidian 的 Mermaid 渲染。
+             * Obsidian 的初始化只做两件事：注入 --font-mermaid 字体、
+             * 关掉流程图 / 状态图 / ER 图等的 useMaxWidth，
+             * 图因此保持自然像素尺寸，超出容器时横向滚动，而不是整体缩小把文字压糊。
+             */
             mermaidModule.default.initialize({
                 startOnLoad: false,
                 securityLevel: 'loose',
-                theme: 'default'
+                themeVariables: {
+                    fontFamily: "'仓耳今楷01', 'CangErJinKai01', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif",
+                    fontSize: '15px',
+                    // 默认是 #e8e8e8 灰块，在奶油纸底上很刺眼，压成纸色
+                    edgeLabelBackground: '#fffdfa'
+                },
+                flowchart: { useMaxWidth: false },
+                sequence: { useMaxWidth: false },
+                state: { useMaxWidth: false },
+                class: { useMaxWidth: false },
+                er: { useMaxWidth: false },
+                git: { useMaxWidth: false },
+                mindmap: { padding: 12 }
             })
             mermaidInitialized = true
         }

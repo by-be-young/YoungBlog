@@ -537,15 +537,28 @@
 .article-content :deep(.mermaid-block__source) {
   max-height: 520px;
   overflow: auto;
-  background: rgba(255, 253, 249, 0.92);
 }
 
 .article-content :deep(.mermaid-block__diagram-wrap) {
-  padding: 14px;
+  padding: 22px 18px;
+  background: #fffdfa;
+  /* 宽图横向滚动：细、低对比的滚动条，避免抢视线 */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(72, 104, 92, 0.28) transparent;
+}
+
+.article-content :deep(.mermaid-block__diagram-wrap::-webkit-scrollbar) {
+  height: 6px;
+}
+
+.article-content :deep(.mermaid-block__diagram-wrap::-webkit-scrollbar-thumb) {
+  border-radius: 999px;
+  background: rgba(72, 104, 92, 0.24);
 }
 
 .article-content :deep(.mermaid-block__source) {
   padding: 0;
+  background: rgba(255, 253, 249, 0.92);
 }
 
 .article-content :deep(.mermaid-block__source pre) {
@@ -557,17 +570,15 @@
   box-shadow: none;
 }
 
-.article-content :deep(.mermaid-block .mermaid) {
-  margin: 0;
-  padding: 8px;
-  border: 1px solid rgba(117, 171, 151, 0.14);
-  border-radius: 10px;
-  background: #fff;
+/* 图按自然像素尺寸排版：宽度超出容器时横向滚动，而不是被 max-width 压扁 */
+.article-content :deep(.mermaid-block__diagram) {
+  width: fit-content;
+  margin: 0 auto;
 }
 
-.article-content :deep(.mermaid-block .mermaid svg) {
+.article-content :deep(.mermaid-block__diagram svg) {
   display: block;
-  max-width: 100%;
+  max-width: none;
   height: auto;
   margin: 0 auto;
   cursor: zoom-in;
