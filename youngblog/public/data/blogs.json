@@ -1,5 +1,21 @@
 [
     {
+        "id": 3176103657,
+        "title": "_tmp-yb-task-test",
+        "excerpt": "[task] [question] （2018,2020）规范推导",
+        "date": "2026-12-11",
+        "image": "assets/images/blog_bg.webp",
+        "tags": [],
+        "category": "娱乐",
+        "type": null,
+        "series": null,
+        "order": null,
+        "chapter": null,
+        "contentFile": "blogs/_tmp-yb-task-test.md",
+        "recommended": false,
+        "wordCount": 239
+    },
+    {
         "id": 3304434947,
         "title": "编译实验-代码生成",
         "excerpt": "从 return 1 开始，一步步加变量、判断、数组、函数调用、char、printf、switch，每一步都给出真实的 ir.txt 与 mips.txt",
@@ -37,7 +53,7 @@
         "chapter": "3-总复习",
         "contentFile": "blogs/三上/编译/工具与总结/编译理论总复习.md",
         "recommended": true,
-        "wordCount": 67178,
+        "wordCount": 66974,
         "lastEditedDate": "2026-12-11"
     },
     {
