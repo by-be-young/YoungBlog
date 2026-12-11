@@ -241,21 +241,28 @@ const {
 })
 
 const teleportTarget = computed(() => props.fabTarget || fallbackFabTarget.value)
-const showEmpty = computed(() => hydrated.value && tree.value.length === 0)
+const hasContent = computed(() => Boolean(props.contentHtml))
+const showEmpty = computed(
+  () => hydrated.value && hasContent.value && tree.value.length === 0,
+)
 
 const branchId = (id) => `toc-branch-${id}`
 const hrefCache = new Map()
+let hrefCacheKey = ''
 
 function sectionHref(node) {
-  const key = `${route.fullPath}\u0000${node.id}`
-  if (hrefCache.has(key)) return hrefCache.get(key)
+  if (hrefCacheKey !== route.fullPath) {
+    hrefCache.clear()
+    hrefCacheKey = route.fullPath
+  }
+  if (hrefCache.has(node.id)) return hrefCache.get(node.id)
 
   try {
     const href = router.resolve({
       path: route.path,
       query: { ...route.query, section: node.id },
     }).href
-    hrefCache.set(key, href)
+    hrefCache.set(node.id, href)
     return href
   } catch {
     return `#/blog/${route.params.id || ''}`
@@ -289,6 +296,7 @@ let bodyOverflowBeforeLock = ''
 let bodyOverflowLocked = false
 let previousFocus = null
 let lastSectionKey = ''
+let overlayKeyBound = false
 
 function focusableItems() {
   const nav = navRef.value
@@ -338,6 +346,7 @@ function trapFocus(event) {
 function onOverlayKeyDown(event) {
   if (event.key === 'Escape') {
     event.preventDefault()
+    event.stopPropagation()
     closeOverlay()
     return
   }
@@ -345,16 +354,31 @@ function onOverlayKeyDown(event) {
   if (event.key === 'Tab') trapFocus(event)
 }
 
+function bindOverlayKeys() {
+  if (overlayKeyBound) return
+  overlayKeyBound = true
+  document.addEventListener('keydown', onOverlayKeyDown, true)
+}
+
+function unbindOverlayKeys() {
+  if (!overlayKeyBound) return
+  overlayKeyBound = false
+  document.removeEventListener('keydown', onOverlayKeyDown, true)
+}
+
 function openOverlay(trigger = null) {
   if (overlayOpen.value) return
 
   previousFocus = trigger || document.activeElement
   overlayOpen.value = true
-  bodyOverflowBeforeLock = document.body.style.overflow
-  bodyOverflowLocked = true
+
+  if (!bodyOverflowLocked) {
+    bodyOverflowBeforeLock = document.body.style.overflow
+    bodyOverflowLocked = true
+  }
   document.body.style.overflow = 'hidden'
   document.body.classList.add('toc-overlay-open')
-  window.addEventListener('keydown', onOverlayKeyDown)
+  bindOverlayKeys()
 
   nextTick(() => {
     refresh()
@@ -373,7 +397,12 @@ function closeOverlay({ restoreFocus = true } = {}) {
   }
 
   document.body.classList.remove('toc-overlay-open')
-  window.removeEventListener('keydown', onOverlayKeyDown)
+  unbindOverlayKeys()
+
+  if (!wasOpen) {
+    previousFocus = null
+    return
+  }
 
   const trigger =
     previousFocus?.closest?.('.toc-fab') ||
@@ -381,7 +410,7 @@ function closeOverlay({ restoreFocus = true } = {}) {
     previousFocus
   previousFocus = null
 
-  if (wasOpen && restoreFocus && trigger?.focus) {
+  if (restoreFocus && trigger?.focus) {
     nextTick(() => {
       if (trigger.isConnected) trigger.focus({ preventScroll: true })
     })
@@ -420,20 +449,30 @@ function applySectionFromRoute() {
     lastSectionKey = ''
     return
   }
+  if (!props.contentHtml) return
 
   const key = `${route.fullPath}|${section}`
   if (key === lastSectionKey) return
 
   const node = findNode(section)
-  if (!node) return
+  if (!node?.el?.isConnected) return
 
   lastSectionKey = key
   nextTick(() => scrollToNode(node, { instant: true }))
 }
 
 watch(
+  () => props.contentHtml,
+  (html) => {
+    if (!html) lastSectionKey = ''
+  },
+)
+
+watch(
   () => route.fullPath,
   async () => {
+    hrefCache.clear()
+    hrefCacheKey = ''
     closeOverlay({ restoreFocus: false })
     lastSectionKey = ''
     await nextTick()
@@ -473,7 +512,7 @@ onUnmounted(() => {
   compactQuery?.removeEventListener('change', onCompactMediaChange)
   compactQuery = null
   closeOverlay({ restoreFocus: false })
-  window.removeEventListener('keydown', onOverlayKeyDown)
+  unbindOverlayKeys()
 })
 </script>
 

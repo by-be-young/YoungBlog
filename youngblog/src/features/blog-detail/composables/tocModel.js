@@ -1,19 +1,19 @@
 /**
  * 目录树与滚动定位的纯函数模型
  *
- * 这一层不依赖 Vue、也不碰 DOM：
- * - `createTocModel` 把「标题列表」整理成树，并保证 id 唯一；
- * - `pickActiveNode` / `resolveActivePath` 负责当前位置判定；
- * - `computeReadingProgress` 负责阅读进度。
+ * 这一层不依赖 Vue、不碰 DOM，方便直接用 `scripts/test-toc.mjs` 跑用例：
+ * - `createTocModel` 把标题列表整理成树，并保证 id 唯一；
+ * - `resolveActivePath` 把当前节点压成根 / 子 / 叶三级 id；
+ * - `pickActiveNode` 根据缓存的标题坐标找出判定线之上的最后一个标题；
+ * - `computeReadingProgress` 计算阅读进度。
  *
- * 目录的 DOM 读取、事件绑定留在 `useBlogToc.js`，
- * 这样模型可以用大量用例直接测试，不需要挂载组件或浏览器。
+ * 有状态的 DOM 读取、事件绑定与展开逻辑在 `useBlogToc.js`。
  */
 
 /** 标题末尾的「星标」标记：`【!】`、`[!]`、`［!］`（全角/半角感叹号均可） */
 export const STAR_MARKER_RE = /(?:【\s*[!！]\s*】|\[\s*[!！]\s*\]|［\s*[!！]\s*］)\s*$/u
 
-/** 只有标记、没有文字的标题仍然会保留一个兜底文本 */
+/** 只有标记、没有文字的标题仍然保留一个兜底文本 */
 const FALLBACK_TEXT = '未命名标题'
 
 function collapseWhitespace(value) {
@@ -24,7 +24,7 @@ function collapseWhitespace(value) {
 }
 
 /**
- * 解析标题文字：去掉末尾星标、标记是否带星。
+ * 解析标题文字：去掉末尾星标，并标记是否带星。
  * @param {string} raw 原始标题文字
  * @param {boolean} explicitStar 渲染阶段已确认的星标（`data-star-marked`）
  * @returns {{ text: string, star: boolean }}
@@ -39,8 +39,16 @@ export function normalizeHeadingLabel(raw, explicitStar = false) {
   }
 }
 
-function isHeadingLevel(level, minLevel, maxLevel) {
-  return Number.isInteger(level) && level >= minLevel && level <= maxLevel
+function normalizeId(raw, level, index, usedIds) {
+  const base = collapseWhitespace(raw) || `toc-auto-h${level}-${index}`
+  let id = base
+  let suffix = 2
+  while (usedIds.has(id)) {
+    id = `${base}--${suffix}`
+    suffix += 1
+  }
+  usedIds.add(id)
+  return id
 }
 
 /**
@@ -49,9 +57,9 @@ function isHeadingLevel(level, minLevel, maxLevel) {
  * 规则：
  * - 只接受 `minLevel..maxLevel`（默认 1..3）的标题；
  * - 空标题、显式隐藏的标题会被跳过；
- * - 父节点是「前一个层级更小的标题」，因此跳级（h1 → h3）不会丢节点；
+ * - 父节点是「前一个层级更小的标题」，跳级（h1 → h3）不会丢节点；
  * - 没有父节点的标题成为根节点，允许 h2 / h3 出现在文章开头；
- * - 重复或缺失的 id 会被就地改成稳定、唯一的 id，调用方负责写回 DOM。
+ * - 重复或缺失的 id 会被改成稳定、唯一的 id，调用方负责写回 DOM。
  *
  * @param {Array<{id?: string, level: number, text?: string, star?: boolean, el?: HTMLElement|null, hidden?: boolean}>} headings
  * @param {{ minLevel?: number, maxLevel?: number }} options
@@ -60,8 +68,12 @@ function isHeadingLevel(level, minLevel, maxLevel) {
 export function createTocModel(headings, options = {}) {
   const minLevel = options.minLevel ?? 1
   const maxLevel = options.maxLevel ?? 3
-  const items = []
+
+  const tree = []
+  const flat = []
+  const byId = new Map()
   const usedIds = new Set()
+  const stack = []
   let skipped = 0
 
   ;(Array.isArray(headings) ? headings : []).forEach((heading, index) => {
@@ -71,79 +83,49 @@ export function createTocModel(headings, options = {}) {
     }
 
     const level = Number(heading.level)
-    if (!isHeadingLevel(level, minLevel, maxLevel)) {
+    if (!Number.isInteger(level) || level < minLevel || level > maxLevel) {
       skipped += 1
       return
     }
 
-    const label = normalizeHeadingLabel(heading.text, heading.star)
-    const plainText = collapseWhitespace(
-      collapseWhitespace(heading.text).replace(STAR_MARKER_RE, ''),
-    )
-    if (!plainText) {
+    const clean = collapseWhitespace(heading.text)
+    const marked = STAR_MARKER_RE.test(clean)
+    const text = marked ? collapseWhitespace(clean.replace(STAR_MARKER_RE, '')) : clean
+    if (!text) {
       skipped += 1
       return
     }
 
-    const baseId = collapseWhitespace(heading.id) || `toc-auto-h${level}-${items.length + 1}`
-    let id = baseId
-    let suffix = 2
-    while (usedIds.has(id)) {
-      id = `${baseId}--${suffix}`
-      suffix += 1
-    }
-    usedIds.add(id)
+    const id = normalizeId(heading.id, level, flat.length + 1, usedIds)
 
-    items.push({
+    while (stack.length && stack[stack.length - 1].level >= level) stack.pop()
+    const parent = stack[stack.length - 1] || null
+    const node = {
       id,
       level,
-      text: label.text,
-      star: label.star,
+      text,
+      star: Boolean(heading.star) || marked,
       order: index,
       el: heading.el ?? null,
-      parentId: '',
+      parentId: parent?.id || '',
       children: [],
-      depth: 0,
-      path: [id],
-    })
-  })
-
-  const roots = []
-  const stack = []
-
-  items.forEach((item) => {
-    while (stack.length && stack[stack.length - 1].level >= item.level) stack.pop()
-    const parent = stack[stack.length - 1] || null
-
-    if (parent) {
-      item.parentId = parent.id
-      item.path = [...parent.path, item.id]
-      parent.children.push(item)
-    } else {
-      roots.push(item)
+      depth: parent ? parent.depth + 1 : 0,
+      path: parent ? [...parent.path, id] : [id],
     }
 
-    stack.push(item)
+    if (parent) parent.children.push(node)
+    else tree.push(node)
+
+    stack.push(node)
+    flat.push(node)
+    byId.set(id, node)
   })
 
-  const flat = []
-  const byId = new Map()
-
-  const walk = (node, depth) => {
-    node.depth = depth
-    flat.push(node)
-    byId.set(node.id, node)
-    node.children.forEach((child) => walk(child, depth + 1))
-  }
-
-  roots.forEach((root) => walk(root, 0))
-
-  return { tree: roots, flat, byId, skipped }
+  return { tree, flat, byId, skipped }
 }
 
 /**
- * 根据一条「当前标题」记录得到根 / 子 / 叶三级 id。
- * 模板只关心当前链路，而不是整棵树。
+ * 根据当前标题得到根 / 子 / 叶三级 id。模板只关心当前链路，而不是整棵树。
  * @param {object|null} node
  * @returns {{ nodeId: string, rootId: string, childId: string, leafId: string }}
  */
@@ -171,8 +153,8 @@ export function resolveActivePath(node) {
  */
 export function pickActiveNode(measurements, line) {
   if (!Number.isFinite(line)) return null
-  let best = null
 
+  let best = null
   ;(Array.isArray(measurements) ? measurements : []).forEach((entry) => {
     if (!entry || !entry.node || !Number.isFinite(entry.top)) return
     if (entry.top > line) return
