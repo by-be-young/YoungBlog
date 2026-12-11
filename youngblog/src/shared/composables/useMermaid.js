@@ -3,10 +3,14 @@
  *
  * 使用 npm 安装的 mermaid 包（动态导入），无需全局 script 标签。
  */
+
+// 模块级缓存：多个组件/composable 共用同一份 mermaid 实例与初始化状态，
+// 避免折叠答案展开时重复 initialize 打断正在进行的渲染。
+let mermaidModule = null
+let mermaidInitialized = false
+
 export function useMermaid() {
-    let mermaidInitialized = false
     let fullscreenViewer = null
-    let mermaidModule = null
 
     /**
      * 动态加载 mermaid（仅在首次需要时加载）
@@ -41,7 +45,10 @@ export function useMermaid() {
             mermaidInitialized = true
         }
 
-        const nodes = rootEl.querySelectorAll('.mermaid-block__diagram:not([data-mermaid-rendered="1"]):not([data-mermaid-rendering="1"])')
+        const nodes = Array.from(rootEl.querySelectorAll('.mermaid-block__diagram:not([data-mermaid-rendered="1"]):not([data-mermaid-rendering="1"])'))
+            // 折叠答案里的图表没有布局尺寸，mermaid 计算边线时会得到 NaN，
+            // 渲染出 “Syntax error in text”。先跳过，等答案展开后再渲染。
+            .filter(node => node.getClientRects().length > 0)
         if (!nodes.length) return
         nodes.forEach(node => node.setAttribute('data-mermaid-rendering', '1'))
 

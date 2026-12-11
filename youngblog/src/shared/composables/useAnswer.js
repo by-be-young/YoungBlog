@@ -4,9 +4,11 @@
  */
 import { ref } from 'vue'
 import { useI18nStore } from '@/shared/stores/i18nStore'
+import { useMermaid } from './useMermaid'
 
 export function useAnswer(rootRef) {
     const i18n = useI18nStore()
+    const { render: renderMermaid } = useMermaid()
     const taskStats = ref({ total: 0, answered: 0, correct: 0 })
 
     /**
@@ -71,6 +73,9 @@ export function useAnswer(rootRef) {
         const finish = () => {
             cancelPendingTransition(content)
             content.style.maxHeight = ''
+            // 答案里的 Mermaid 图表在折叠状态下没有布局尺寸，
+            // 等展开动画结束、高度恢复为 auto 后再补渲染
+            renderMermaid(block)
         }
         const onMaxHeightEnd = e => {
             if (e.propertyName !== 'max-height') return
