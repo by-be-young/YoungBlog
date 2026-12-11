@@ -135,13 +135,43 @@
 
 .article-content :deep(.heading-star-marker) {
   display: inline-block;
-  margin-left: 6px;
+  margin-left: 7px;
   color: #c8a15c;
-  font-size: 1.05rem;
+  /* 正文星标明显大于目录星标（约 1.03rem），并缓慢顺时针旋转、呼吸发光 */
+  font-size: 1.35rem;
   font-weight: 400;
   line-height: 1;
   vertical-align: middle;
-  opacity: 0.86;
+  opacity: 0.92;
+  transform-origin: 50% 50%;
+  animation:
+    heading-star-spin 9s linear infinite,
+    heading-star-glow 3.8s ease-in-out infinite;
+}
+
+@keyframes heading-star-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes heading-star-glow {
+  0%,
+  100% {
+    text-shadow:
+      0 0 6px rgba(214, 168, 84, 0.34),
+      0 0 14px rgba(214, 168, 84, 0.16);
+  }
+
+  50% {
+    text-shadow:
+      0 0 10px rgba(226, 178, 92, 0.60),
+      0 0 22px rgba(226, 178, 92, 0.30);
+  }
 }
 
 /* ==================== 正文与列表 ==================== */
@@ -1735,7 +1765,8 @@
   }
 
   .article-content :deep(.heading-star-marker) {
-    font-size: 0.96rem;
+    /* 仍保持比目录星标（≤1.1rem）更大 */
+    font-size: 1.18rem;
   }
 
   .article-content :deep(p),
@@ -2031,5 +2062,15 @@
 
   .article-content :deep(:not(pre) > code:active) {
     background-color: rgba(146, 196, 212, 0.24);
+  }
+}
+
+/* ==================== 动效降级 ==================== */
+
+@media (prefers-reduced-motion: reduce) {
+  /* 关闭旋转与呼吸，保留静态微光 */
+  .article-content :deep(.heading-star-marker) {
+    animation: none;
+    text-shadow: 0 0 8px rgba(214, 168, 84, 0.38);
   }
 }
