@@ -1,9 +1,9 @@
 {
     "id": "yb-task-blocks",
     "name": "YoungBlog 例题块",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "minAppVersion": "1.4.0",
-    "description": "把 [task] / [question] / [options] / [answer] / [analysis] 渲染成阅读视图里的例题卡片。",
+    "description": "把 [task] / [question] / [options] / [answer] / [analysis] 渲染成阅读视图与 Live Preview 中的例题卡片；未编辑时显示卡片，点击回到原始标记。",
     "author": "YoungBlog",
     "isDesktopOnly": false
 }

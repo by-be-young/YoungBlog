@@ -4,10 +4,20 @@
  * 只读渲染，不修改笔记源文件；结束标记沿用博客端的 [\task] 写法。
  */
 
-let PluginBase = class {};
+let Obsidian = null;
 if (typeof require === 'function') {
-    try { PluginBase = require('obsidian').Plugin; } catch (e) { /* 浏览器测试环境 */ }
+    try { Obsidian = require('obsidian'); } catch (e) { /* 浏览器测试环境 */ }
 }
+let PluginBase = Obsidian && Obsidian.Plugin ? Obsidian.Plugin : class {};
+let MarkdownRenderer = Obsidian && Obsidian.MarkdownRenderer ? Obsidian.MarkdownRenderer : null;
+let ComponentBase = Obsidian && Obsidian.Component ? Obsidian.Component : class {};
+let cmView = null;
+let cmState = null;
+if (typeof require === 'function') {
+    try { cmView = require('@codemirror/view'); } catch (e) { /* 非 Obsidian 环境 */ }
+    try { cmState = require('@codemirror/state'); } catch (e) { /* 非 Obsidian 环境 */ }
+}
+let WidgetTypeBase = cmView && cmView.WidgetType ? cmView.WidgetType : class {};
 
 const MARKER_RE = /\[(\\)?(task|question|options|answer|analysis)\]/g;
 const OPEN_TASK_RE = /\[task\]/;
@@ -436,6 +446,391 @@ function renderTaskBlocks(root) {
     scan(root);
 }
 
+/* ---------- Live Preview：未聚焦时渲染成卡片，点击回到原始标记 ---------- */
+
+function isLivePreview(app) {
+    try {
+        if (!app || !app.vault || !app.vault.getConfig) return true;
+        return app.vault.getConfig('livePreview') !== false;
+    } catch (e) {
+        return true;
+    }
+}
+
+function stripKeyPrefixText(line) {
+    const m = String(line || '').match(/^([A-Ga-g])\s*[).、．:：\-]?\s*/);
+    if (!m) return null;
+    return { key: m[1].toUpperCase(), text: String(line).slice(m[0].length).trim() };
+}
+
+function parseOptionsSource(raw, startIndex) {
+    const lines = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
+    const items = [];
+    let index = startIndex || 0;
+    for (const line of lines) {
+        if (!line.trim()) continue;
+        const stripped = stripKeyPrefixText(line);
+        const key = stripped ? stripped.key : String.fromCharCode(65 + index);
+        const text = stripped ? stripped.text : line.trim();
+        index++;
+        if (!text) continue;
+        items.push({ key, text });
+    }
+    return items;
+}
+
+function parseTaskSource(source) {
+    const text = String(source || '').replace(/\r\n?/g, '\n');
+    const start = text.indexOf('[task]');
+    if (start < 0) return null;
+    const end = text.lastIndexOf('[\\task]');
+    if (end < start) return null;
+    const body = text.slice(start + 6, end);
+    const re = /\[(\\)?(question|options|answer|analysis)\]/g;
+    const sections = [];
+    let cur = null;
+    let last = 0;
+    let firstIndex = -1;
+    let m;
+    while ((m = re.exec(body))) {
+        if (firstIndex < 0) firstIndex = m.index;
+        const opening = !m[1];
+        const name = m[2];
+        if (opening) {
+            if (cur) {
+                cur.content = body.slice(last, m.index);
+                sections.push(cur);
+            }
+            cur = { type: name, content: '' };
+            last = m.index + m[0].length;
+        } else if (cur && cur.type === name) {
+            cur.content = body.slice(last, m.index);
+            sections.push(cur);
+            cur = null;
+            last = m.index + m[0].length;
+        }
+    }
+    if (cur) {
+        cur.content = body.slice(last);
+        sections.push(cur);
+    }
+    const intro = firstIndex >= 0 ? body.slice(0, firstIndex) : body;
+    const questionParts = sections.filter(s => s.type === 'question').map(s => s.content.trim()).filter(Boolean);
+    if (intro.trim()) questionParts.unshift(intro.trim());
+    const question = questionParts.join('\n\n');
+    const options = [];
+    let optionIndex = 0;
+    for (const sec of sections) {
+        if (sec.type !== 'options') continue;
+        const items = parseOptionsSource(sec.content, optionIndex);
+        optionIndex += items.length;
+        options.push(...items);
+    }
+    const answerRaw = (sections.find(s => s.type === 'answer') || {}).content || '';
+    const analysisRaw = (sections.find(s => s.type === 'analysis') || {}).content || '';
+    let answer = null;
+    if (answerRaw.trim()) {
+        const keys = extractAnswerKeys(answerRaw);
+        answer = { keys, body: keys ? '' : answerRaw.trim() };
+    }
+    const type = options.length
+        ? (answer && answer.keys && answer.keys.length > 1 ? '多选' : '单选')
+        : '简答';
+    return { question, options, answer, analysis: analysisRaw.trim(), type };
+}
+
+async function renderMarkdownInto(plugin, markdown, el, sourcePath, component) {
+    const text = String(markdown || '').trim();
+    if (!text) return;
+    if (!MarkdownRenderer) {
+        el.textContent = text;
+        return;
+    }
+    try {
+        await MarkdownRenderer.render(plugin.app, text, el, sourcePath || '', component || plugin);
+    } catch (e) {
+        el.textContent = text;
+    }
+}
+
+function wireAnswerToggle(btn, content) {
+    btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const open = content.hasAttribute('hidden');
+        if (open) content.removeAttribute('hidden');
+        else content.setAttribute('hidden', '');
+        btn.setAttribute('aria-expanded', String(open));
+        btn.classList.toggle('is-open', open);
+        const lbl = btn.querySelector('.yb-toggle-label');
+        if (lbl) lbl.textContent = open ? (btn.dataset.label || '查看答案').replace('查看', '收起') : (btn.dataset.label || '查看答案');
+    });
+}
+
+function buildLiveAnswer(plugin, data, sourcePath, component, jobs) {
+    const wrap = document.createElement('div');
+    wrap.className = 'yb-answer';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'yb-answer-toggle';
+    btn.setAttribute('aria-expanded', 'false');
+    const defaultLabel = data.answer ? '查看答案' : '查看解析';
+    btn.dataset.label = defaultLabel;
+    const label = document.createElement('span');
+    label.className = 'yb-toggle-label';
+    label.textContent = defaultLabel;
+    const icon = document.createElement('span');
+    icon.className = 'yb-toggle-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = '▾';
+    btn.append(label, icon);
+
+    const content = document.createElement('div');
+    content.className = 'yb-answer-content';
+    content.hidden = true;
+
+    if (data.answer) {
+        const head = document.createElement('div');
+        head.className = 'yb-answer-head';
+        const hlabel = document.createElement('span');
+        hlabel.className = 'yb-answer-label';
+        hlabel.textContent = '答案';
+        head.appendChild(hlabel);
+        if (data.answer.keys) {
+            const keyEl = document.createElement('span');
+            keyEl.className = 'yb-answer-key';
+            keyEl.textContent = data.answer.keys.join(', ');
+            head.appendChild(keyEl);
+        }
+        content.appendChild(head);
+        if (!data.answer.keys && data.answer.body) {
+            const body = document.createElement('div');
+            body.className = 'yb-answer-body';
+            content.appendChild(body);
+            jobs.push(renderMarkdownInto(plugin, data.answer.body, body, sourcePath, component));
+        }
+    }
+
+    if (data.analysis) {
+        const analysis = document.createElement('div');
+        analysis.className = 'yb-analysis';
+        const alabel = document.createElement('div');
+        alabel.className = 'yb-analysis-label';
+        alabel.textContent = '解析';
+        analysis.appendChild(alabel);
+        const abody = document.createElement('div');
+        abody.className = 'yb-analysis-body';
+        analysis.appendChild(abody);
+        content.appendChild(analysis);
+        jobs.push(renderMarkdownInto(plugin, data.analysis, abody, sourcePath, component));
+    }
+
+    wireAnswerToggle(btn, content);
+    wrap.append(btn, content);
+    return wrap;
+}
+
+async function buildLiveTaskCard(plugin, source, sourcePath, component) {
+    const data = parseTaskSource(source);
+    if (!data) return null;
+
+    const el = document.createElement('div');
+    el.className = 'yb-task';
+    el.dataset.ybTask = '1';
+
+    const head = document.createElement('div');
+    head.className = 'yb-task-head';
+    const tag = document.createElement('span');
+    tag.className = 'yb-task-tag';
+    tag.textContent = '例题';
+    const type = document.createElement('span');
+    type.className = 'yb-task-type';
+    type.textContent = data.type;
+    head.append(tag, type);
+
+    const body = document.createElement('div');
+    body.className = 'yb-task-body';
+    const jobs = [];
+
+    if (data.question) {
+        const q = document.createElement('div');
+        q.className = 'yb-question';
+        body.appendChild(q);
+        jobs.push(renderMarkdownInto(plugin, data.question, q, sourcePath, component));
+    }
+
+    if (data.options.length) {
+        const opts = document.createElement('div');
+        opts.className = 'yb-options';
+        opts.dataset.count = String(data.options.length);
+        for (const item of data.options) {
+            const opt = document.createElement('div');
+            opt.className = 'yb-option';
+            const key = document.createElement('span');
+            key.className = 'yb-option-key';
+            key.textContent = item.key;
+            const txt = document.createElement('div');
+            txt.className = 'yb-option-text';
+            opt.append(key, txt);
+            opts.appendChild(opt);
+            jobs.push(renderMarkdownInto(plugin, item.text, txt, sourcePath, component));
+        }
+        body.appendChild(opts);
+    }
+
+    if (data.answer || data.analysis) {
+        body.appendChild(buildLiveAnswer(plugin, data, sourcePath, component, jobs));
+    }
+
+    el.append(head, body);
+    await Promise.all(jobs);
+    restoreBlanks(el);
+    blankifyText(el);
+    return el;
+}
+
+function findLiveTaskRanges(state) {
+    const doc = state.doc;
+    const text = doc.toString();
+    const fences = [];
+    let open = null;
+    for (let i = 1; i <= doc.lines; i++) {
+        const line = doc.line(i);
+        const m = line.text.match(/^\s*(`{3,}|~{3,})/);
+        if (!m) continue;
+        if (!open) open = { ch: m[1][0], from: line.from };
+        else if (m[1][0] === open.ch) { fences.push([open.from, line.to]); open = null; }
+    }
+    if (open) fences.push([open.from, doc.length]);
+    const inFence = (pos) => fences.some(([a, b]) => pos >= a && pos <= b);
+
+    const re = /\[task\]|\[\\task\]/g;
+    const marks = [];
+    let m;
+    while ((m = re.exec(text))) {
+        if (!inFence(m.index)) marks.push({ pos: m.index, close: m[0].charAt(1) === '\\' });
+    }
+    const ranges = [];
+    const stack = [];
+    for (const mk of marks) {
+        if (!mk.close) {
+            stack.push(mk.pos);
+        } else if (stack.length) {
+            const start = stack.pop();
+            ranges.push({ from: doc.lineAt(start).from, to: doc.lineAt(mk.pos).to });
+        }
+    }
+    ranges.sort((a, b) => a.from - b.from);
+    return ranges;
+}
+
+function makeLiveComponent(plugin) {
+    if (Obsidian && Obsidian.Component) {
+        const c = new Obsidian.Component();
+        c.load();
+        return c;
+    }
+    return plugin;
+}
+
+function getEditorSourcePath(view, plugin) {
+    try {
+        if (Obsidian && Obsidian.editorInfoField) {
+            const info = view.state.field(Obsidian.editorInfoField, false);
+            if (info && info.file) return info.file.path;
+        }
+    } catch (e) { /* ignore */ }
+    try { return plugin.app.workspace.getActiveFile()?.path || ''; } catch (e) { return ''; }
+}
+
+class LiveTaskWidget extends WidgetTypeBase {
+    constructor(plugin, source, from, to) {
+        super();
+        this.plugin = plugin;
+        this.source = source;
+        this.from = from;
+        this.to = to;
+        this.component = null;
+    }
+
+    eq(other) {
+        return other.source === this.source && other.from === this.from && other.to === this.to;
+    }
+
+    toDOM(view) {
+        const wrap = document.createElement('div');
+        wrap.className = 'yb-live-task';
+        const host = document.createElement('div');
+        host.className = 'yb-live-host';
+        wrap.appendChild(host);
+        const component = makeLiveComponent(this.plugin);
+        this.component = component;
+        const sourcePath = getEditorSourcePath(view, this.plugin);
+        buildLiveTaskCard(this.plugin, this.source, sourcePath, component)
+            .then((card) => {
+                if (!wrap.isConnected || !card) return;
+                host.appendChild(card);
+            })
+            .catch(() => {
+                if (wrap.isConnected) host.textContent = this.source;
+            });
+        wrap.addEventListener('click', (e) => {
+            const target = e.target instanceof Element ? e.target : e.target.parentElement;
+            if (target && target.closest('a, button, input, textarea, select, .yb-answer-toggle')) return;
+            e.preventDefault();
+            view.dispatch({ selection: { anchor: this.from }, scrollIntoView: true });
+            view.focus();
+        });
+        return wrap;
+    }
+
+    destroy(dom) {
+        if (this.component && this.component !== this.plugin && this.component.unload) this.component.unload();
+    }
+
+    ignoreEvent() {
+        return true;
+    }
+}
+
+function buildLiveDecorations(state, plugin) {
+    if (!cmView || !cmState) return null;
+    try {
+        const builder = new cmState.RangeSetBuilder();
+        if (!isLivePreview(plugin.app)) return builder.finish();
+        const ranges = findLiveTaskRanges(state);
+        const sel = state.selection;
+        for (const r of ranges) {
+            if (sel.ranges.some((s) => s.from <= r.to && s.to >= r.from)) continue;
+            builder.add(r.from, r.to, cmView.Decoration.replace({
+                widget: new LiveTaskWidget(plugin, state.sliceDoc(r.from, r.to), r.from, r.to),
+                block: true
+            }));
+        }
+        return builder.finish();
+    } catch (e) {
+        return cmView.Decoration.none;
+    }
+}
+
+function createLiveExtension(plugin) {
+    if (!cmView || !cmState || !cmState.StateField || !cmView.EditorView || !cmView.Decoration) return null;
+    return cmState.StateField.define({
+        create(state) {
+            return buildLiveDecorations(state, plugin) || cmView.Decoration.none;
+        },
+        update(deco, tr) {
+            if (tr.docChanged || tr.selection) {
+                return buildLiveDecorations(tr.state, plugin) || cmView.Decoration.none;
+            }
+            return deco;
+        },
+        provide(field) {
+            return cmView.EditorView.decorations.from(field);
+        }
+    });
+}
 class YBTaskBlocks extends PluginBase {
     onload() {
         const scheduleView = (view) => {
@@ -461,6 +856,11 @@ class YBTaskBlocks extends PluginBase {
         this.registerDomEvent(document, 'scroll', () => {
             document.querySelectorAll('.markdown-preview-view').forEach(scheduleView);
         }, true);
+
+        if (cmView && cmState) {
+            const ext = createLiveExtension(this);
+            if (ext) this.registerEditorExtension(ext);
+        }
     }
 }
 

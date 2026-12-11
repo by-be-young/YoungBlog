@@ -266,3 +266,18 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* Live Preview：未聚焦时的卡片容器 */
+.yb-live-task {
+    margin: 0.1em 0 0.55em;
+    padding: 0;
+    cursor: text;
+}
+
+.yb-live-task .yb-task {
+    margin: 0.5em 0;
+}
+
+.yb-live-task .yb-task:hover {
+    border-color: rgba(var(--yb-accent-rgb, 73, 121, 73), 0.28);
+}
