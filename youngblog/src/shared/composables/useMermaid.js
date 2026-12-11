@@ -39,18 +39,69 @@ export function useMermaid() {
         if (!mermaidInitialized) {
             /**
              * 视觉对齐 Obsidian 的 Mermaid 渲染。
-             * Obsidian 的初始化只做两件事：注入 --font-mermaid 字体、
-             * 关掉流程图 / 状态图 / ER 图等的 useMaxWidth，
-             * 图因此保持自然像素尺寸，超出容器时横向滚动，而不是整体缩小把文字压糊。
+             * 1. 字体跟随站点（Obsidian 注入 --font-mermaid，指向正文字体）；
+             * 2. 关掉 flowchart / state / er 等图的 useMaxWidth，
+             *    图保持自然像素尺寸，超出容器时横向滚动，而不是整体缩小把文字压糊；
+             * 3. 用 base 主题 + 中性配色替代 Mermaid 默认的淡紫 / 紫罗兰，
+             *    对齐 Obsidian 预览里「纸底、浅灰边框、深灰文字」的观感。
              */
             mermaidModule.default.initialize({
                 startOnLoad: false,
                 securityLevel: 'loose',
+                theme: 'base',
                 themeVariables: {
                     fontFamily: "'仓耳今楷01', 'CangErJinKai01', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif",
                     fontSize: '15px',
-                    // 默认是 #e8e8e8 灰块，在奶油纸底上很刺眼，压成纸色
-                    edgeLabelBackground: '#fffdfa'
+                    background: '#fffdfa',
+                    primaryColor: '#f7f5ef',
+                    primaryTextColor: '#333333',
+                    primaryBorderColor: '#c8cfc9',
+                    mainBkg: '#f7f5ef',
+                    nodeBorder: '#c8cfc9',
+                    nodeTextColor: '#333333',
+                    lineColor: '#6b6b6b',
+                    textColor: '#333333',
+                    secondaryColor: '#f4f1e8',
+                    tertiaryColor: '#f7f5ef',
+                    edgeLabelBackground: '#fffdfa',
+                    clusterBkg: '#f9f7f1',
+                    clusterBorder: '#d9ddd7',
+                    titleColor: '#2f5f4c',
+                    // 状态图
+                    labelColor: '#333333',
+                    altBackground: '#f9f7f1',
+                    stateBkg: '#f7f5ef',
+                    stateLabelColor: '#333333',
+                    compositeBackground: '#f7f5ef',
+                    compositeTitleBackground: '#eef1ea',
+                    compositeBorder: '#c8cfc9',
+                    transitionColor: '#6b6b6b',
+                    transitionLabelColor: '#555555',
+                    noteBkgColor: '#fdf6e3',
+                    noteTextColor: '#3a3a3a',
+                    noteBorderColor: '#e3d5b0',
+                    // 时序图
+                    actorBkg: '#f7f5ef',
+                    actorBorder: '#c8cfc9',
+                    actorTextColor: '#333333',
+                    signalColor: '#6b6b6b',
+                    signalTextColor: '#333333',
+                    activationBkgColor: '#eef1ea',
+                    activationBorderColor: '#c8cfc9',
+                    labelBoxBkgColor: '#f7f5ef',
+                    labelBoxBorderColor: '#c8cfc9',
+                    loopTextColor: '#333333',
+                    // 类图
+                    classText: '#333333',
+                    // 思维导图 / 饼图等按色阶取色，换成站点的低饱和马卡龙色系
+                    cScale0: '#e7efe4',
+                    cScale1: '#f3ecdf',
+                    cScale2: '#e5eef2',
+                    cScale3: '#f2e8ed',
+                    cScale4: '#ece7f2',
+                    cScale5: '#e9f0ec',
+                    cScale6: '#f5efe2',
+                    cScale7: '#e3eeea'
                 },
                 flowchart: { useMaxWidth: false },
                 sequence: { useMaxWidth: false },

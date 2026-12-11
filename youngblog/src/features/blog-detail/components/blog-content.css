@@ -521,12 +521,39 @@
 
 /* ==================== Mermaid ==================== */
 
+/* 图不是代码：外框更淡，工具条退到背景里，让图本身成为主角 */
 .article-content :deep(.mermaid-block) {
-  border-color: rgba(117, 171, 151, 0.18);
+  border-color: rgba(117, 171, 151, 0.12);
+  box-shadow: none;
 }
 
 .article-content :deep(.mermaid-block .codeblock__header) {
-  background: linear-gradient(180deg, #f4f8f5 0%, #fafcf9 100%);
+  padding: 6px 12px;
+  border-bottom: 1px solid rgba(65, 103, 94, 0.06);
+  background: transparent;
+}
+
+/* 三颗终端圆点对图没有意义，去掉 */
+.article-content :deep(.mermaid-block .codeblock__header::before) {
+  display: none;
+}
+
+.article-content :deep(.mermaid-block .codeblock__lang) {
+  color: #93a69d;
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+}
+
+.article-content :deep(.mermaid-block .codeblock__btn) {
+  border-color: transparent;
+  background: transparent;
+  color: #7f938a;
+}
+
+.article-content :deep(.mermaid-block .codeblock__btn:hover) {
+  border-color: rgba(117, 171, 151, 0.24);
+  background: rgba(255, 255, 255, 0.72);
+  color: #3e5b52;
 }
 
 .article-content :deep(.mermaid-block__body) {
@@ -535,7 +562,8 @@
 
 .article-content :deep(.mermaid-block__diagram-wrap),
 .article-content :deep(.mermaid-block__source) {
-  max-height: 520px;
+  /* 长流程图不再固定截到 520px，按视口高度给足空间，其余交给滚动与全屏 */
+  max-height: min(72vh, 760px);
   overflow: auto;
 }
 
@@ -574,6 +602,9 @@
 .article-content :deep(.mermaid-block__diagram) {
   width: fit-content;
   margin: 0 auto;
+  /* 图里的文字统一走仓耳今楷；foreignObject 内的文字不会自动继承 mermaid 的主题字体 */
+  font-family: '仓耳今楷01', 'CangErJinKai01', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei',
+    sans-serif;
 }
 
 .article-content :deep(.mermaid-block__diagram svg) {
@@ -582,6 +613,25 @@
   height: auto;
   margin: 0 auto;
   cursor: zoom-in;
+}
+
+/* base 主题的矩形节点是直角，圆角对齐 Obsidian 的柔和形状 */
+.article-content :deep(.mermaid-block__diagram svg .node rect),
+.article-content :deep(.mermaid-block__diagram svg rect.basic),
+.article-content :deep(.mermaid-block__diagram svg .label-container) {
+  rx: 6px;
+  ry: 6px;
+}
+
+/* 思维导图的 svg 没有显式宽高，默认 300×150 会把图压扁，这里按容器宽度等比铺开 */
+.article-content :deep(.mermaid-block__diagram svg.mindmapDiagram) {
+  width: 100%;
+  height: auto;
+}
+
+/* 根节点默认取主题色阶最深的土黄，压回与正文一致的浅绿（mermaid 用 id 选择器写死了填充） */
+.article-content :deep(.mermaid-block__diagram svg .mindmap-node.section-root circle) {
+  fill: #e3ebdd !important;
 }
 
 /* ==================== 表格 ==================== */
