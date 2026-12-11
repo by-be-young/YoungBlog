@@ -172,6 +172,28 @@ body {
     font-weight: 400 !important;
 }
 
+/* ========== 3.3 代码字体（Comic Mono） ==========
+   内联代码与代码块统一使用 Comic Mono（MIT）。
+   字面只含拉丁字母、数字与常用符号，中文仍按后续字体栈回退；
+   两个字重转 woff2 后合计约 26 KB，仅在出现代码时按需加载。 */
+@font-face {
+    font-family: 'Comic Mono';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: local('Comic Mono'),
+        url('../fonts/comic-mono.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Comic Mono';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: local('Comic Mono Bold'),
+        url('../fonts/comic-mono-bold.woff2') format('woff2');
+}
+
 /* ========== 4. 页面过渡 ========== */
 body.page-transition-enter {
     opacity: 0;

@@ -303,7 +303,8 @@
   border-radius: 0;
   background: transparent;
   color: inherit;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-family: 'Comic Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    'Liberation Mono', 'Courier New', monospace;
   font-size: inherit;
   line-height: inherit;
   box-shadow: none;
@@ -315,7 +316,8 @@
   border-radius: 5px;
   background: rgba(146, 196, 212, 0.13);
   color: #2f5a6d;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-family: 'Comic Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    'Liberation Mono', 'Courier New', monospace;
   font-size: 0.9em;
   line-height: 1.5;
   box-shadow: none;
@@ -359,7 +361,8 @@
 .article-content :deep(.codeblock__lang) {
   flex: 1 1 auto;
   color: #6c857b;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-family: 'Comic Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    'Liberation Mono', 'Courier New', monospace;
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -434,7 +437,8 @@
   border-right: 1px solid rgba(65, 103, 94, 0.10);
   background: rgba(232, 241, 236, 0.30);
   color: #a6b1b5;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-family: 'Comic Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    'Liberation Mono', 'Courier New', monospace;
   font-size: 0.84rem;
   line-height: 1.72;
   text-align: right;
