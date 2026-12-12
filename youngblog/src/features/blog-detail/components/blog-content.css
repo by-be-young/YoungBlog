@@ -598,40 +598,29 @@
   box-shadow: none;
 }
 
-/* 图按自然像素尺寸排版：宽度超出容器时横向滚动，而不是被 max-width 压扁 */
+/* 图表容器占满可用宽度，pele 以此测量版面并做响应式适配 */
 .article-content :deep(.mermaid-block__diagram) {
-  width: fit-content;
+  width: 100%;
   margin: 0 auto;
-  /* 图里的文字统一走仓耳今楷；foreignObject 内的文字不会自动继承 mermaid 的主题字体 */
-  font-family: '仓耳今楷01', 'CangErJinKai01', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei',
+  /* pele（Obsidian 1.15 同款渲染引擎）的主题变量，对齐站点纸色配色 */
+  --font-mermaid: '仓耳今楷01', 'CangErJinKai01', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei',
     sans-serif;
+  --pele-bg: #fffdfa;
+  --pele-fg: #333333;
+  --pele-muted: #6b6b6b;
+  --pele-line: #8a8a8a;
+  --pele-surface: #faf9f5;
+  --pele-surface-alt: #f4f1e8;
+  --pele-border: #d5dad6;
+  --pele-accent: #2f5f4c;
+  --pele-radius: 6px;
+  font-family: var(--font-mermaid);
 }
 
 .article-content :deep(.mermaid-block__diagram svg) {
   display: block;
-  max-width: none;
-  height: auto;
   margin: 0 auto;
   cursor: zoom-in;
-}
-
-/* base 主题的矩形节点是直角，圆角对齐 Obsidian 的柔和形状 */
-.article-content :deep(.mermaid-block__diagram svg .node rect),
-.article-content :deep(.mermaid-block__diagram svg rect.basic),
-.article-content :deep(.mermaid-block__diagram svg .label-container) {
-  rx: 6px;
-  ry: 6px;
-}
-
-/* 思维导图的 svg 没有显式宽高，默认 300×150 会把图压扁，这里按容器宽度等比铺开 */
-.article-content :deep(.mermaid-block__diagram svg.mindmapDiagram) {
-  width: 100%;
-  height: auto;
-}
-
-/* 根节点默认取主题色阶最深的土黄，压回与正文一致的浅绿（mermaid 用 id 选择器写死了填充） */
-.article-content :deep(.mermaid-block__diagram svg .mindmap-node.section-root circle) {
-  fill: #e3ebdd !important;
 }
 
 /* ==================== 表格 ==================== */

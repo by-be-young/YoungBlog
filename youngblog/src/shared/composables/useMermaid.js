@@ -1,28 +1,60 @@
 /**
- * Mermaid 图表渲染（含全屏查看器）
+ * Mermaid 语法图表渲染（含全屏查看器）
  *
- * 使用 npm 安装的 mermaid 包（动态导入），无需全局 script 标签。
+ * 渲染引擎用 pele（npm: pele，MIT）：Obsidian 1.15 起已弃用 mermaid.js，
+ * 内置的正是这个引擎来解析 mermaid 语法并自行布局/绘制。
+ * 换用同一引擎后，节点尺寸、自环位置、连线形态与 Obsidian 预览一致。
  */
 
-// 模块级缓存：多个组件/composable 共用同一份 mermaid 实例与初始化状态，
-// 避免折叠答案展开时重复 initialize 打断正在进行的渲染。
-let mermaidModule = null
-let mermaidInitialized = false
+// 模块级缓存：动态导入后各组件共用同一份 pele。
+let peleModule = null
+
+/**
+ * 与 Obsidian 1.15.1 内置的 mermaid 兼容配置保持一致：
+ * flowchart / sequence / er 关闭 useMaxWidth（自然尺寸），其余走默认响应式。
+ * cScale0-7 / pie1-8 为博客的低饱和马卡龙色阶。
+ */
+const OBSIDIAN_CONFIG = {
+    startOnLoad: false,
+    securityLevel: 'strict',
+    themeVariables: {
+        fontFamily: 'var(--font-mermaid)',
+        cScale0: '#e7efe4',
+        cScale1: '#f3ecdf',
+        cScale2: '#e5eef2',
+        cScale3: '#f2e8ed',
+        cScale4: '#ece7f2',
+        cScale5: '#e9f0ec',
+        cScale6: '#f5efe2',
+        cScale7: '#e3eeea',
+        pie1: '#e7efe4',
+        pie2: '#f3ecdf',
+        pie3: '#e5eef2',
+        pie4: '#f2e8ed',
+        pie5: '#ece7f2',
+        pie6: '#e9f0ec',
+        pie7: '#f5efe2',
+        pie8: '#e3eeea'
+    },
+    flowchart: { useMaxWidth: false },
+    sequence: { useMaxWidth: false },
+    er: { useMaxWidth: false }
+}
 
 export function useMermaid() {
     let fullscreenViewer = null
 
     /**
-     * 动态加载 mermaid（仅在首次需要时加载）
+     * 动态加载 pele（仅在首次需要时加载）
      * @returns {Promise<boolean>} 是否加载成功
      */
-    async function ensureMermaid() {
-        if (mermaidModule) return true
+    async function ensurePele() {
+        if (peleModule) return true
         try {
-            mermaidModule = await import('mermaid')
+            peleModule = await import('pele')
             return true
         } catch (e) {
-            console.warn('Mermaid 加载失败', e)
+            console.warn('Pele 加载失败', e)
             return false
         }
     }
@@ -33,112 +65,42 @@ export function useMermaid() {
      */
     async function render(rootEl) {
         if (!rootEl) return
-        const loaded = await ensureMermaid()
+        const loaded = await ensurePele()
         if (!loaded) return
 
-        if (!mermaidInitialized) {
-            /**
-             * 视觉对齐 Obsidian 的 Mermaid 渲染。
-             * 1. 字体跟随站点（Obsidian 注入 --font-mermaid，指向正文字体）；
-             * 2. 关掉 flowchart / state / er 等图的 useMaxWidth，
-             *    图保持自然像素尺寸，超出容器时横向滚动，而不是整体缩小把文字压糊；
-             * 3. 用 base 主题 + 中性配色替代 Mermaid 默认的淡紫 / 紫罗兰，
-             *    对齐 Obsidian 预览里「纸底、浅灰边框、深灰文字」的观感。
-             */
-            mermaidModule.default.initialize({
-                startOnLoad: false,
-                securityLevel: 'loose',
-                theme: 'base',
-                themeVariables: {
-                    fontFamily: "'仓耳今楷01', 'CangErJinKai01', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif",
-                    fontSize: '15px',
-                    background: '#fffdfa',
-                    primaryColor: '#f7f5ef',
-                    primaryTextColor: '#333333',
-                    primaryBorderColor: '#c8cfc9',
-                    mainBkg: '#f7f5ef',
-                    nodeBorder: '#c8cfc9',
-                    nodeTextColor: '#333333',
-                    lineColor: '#6b6b6b',
-                    textColor: '#333333',
-                    secondaryColor: '#f4f1e8',
-                    tertiaryColor: '#f7f5ef',
-                    edgeLabelBackground: '#fffdfa',
-                    clusterBkg: '#f9f7f1',
-                    clusterBorder: '#d9ddd7',
-                    titleColor: '#2f5f4c',
-                    // 状态图
-                    labelColor: '#333333',
-                    altBackground: '#f9f7f1',
-                    stateBkg: '#f7f5ef',
-                    stateLabelColor: '#333333',
-                    compositeBackground: '#f7f5ef',
-                    compositeTitleBackground: '#eef1ea',
-                    compositeBorder: '#c8cfc9',
-                    transitionColor: '#6b6b6b',
-                    transitionLabelColor: '#555555',
-                    noteBkgColor: '#fdf6e3',
-                    noteTextColor: '#3a3a3a',
-                    noteBorderColor: '#e3d5b0',
-                    // 时序图
-                    actorBkg: '#f7f5ef',
-                    actorBorder: '#c8cfc9',
-                    actorTextColor: '#333333',
-                    signalColor: '#6b6b6b',
-                    signalTextColor: '#333333',
-                    activationBkgColor: '#eef1ea',
-                    activationBorderColor: '#c8cfc9',
-                    labelBoxBkgColor: '#f7f5ef',
-                    labelBoxBorderColor: '#c8cfc9',
-                    loopTextColor: '#333333',
-                    // 类图
-                    classText: '#333333',
-                    // 思维导图 / 饼图等按色阶取色，换成站点的低饱和马卡龙色系
-                    cScale0: '#e7efe4',
-                    cScale1: '#f3ecdf',
-                    cScale2: '#e5eef2',
-                    cScale3: '#f2e8ed',
-                    cScale4: '#ece7f2',
-                    cScale5: '#e9f0ec',
-                    cScale6: '#f5efe2',
-                    cScale7: '#e3eeea'
-                },
-                flowchart: { useMaxWidth: false },
-                sequence: { useMaxWidth: false },
-                state: { useMaxWidth: false },
-                class: { useMaxWidth: false },
-                er: { useMaxWidth: false },
-                git: { useMaxWidth: false },
-                mindmap: { padding: 12 }
-            })
-            mermaidInitialized = true
-        }
-
         const nodes = Array.from(rootEl.querySelectorAll('.mermaid-block__diagram:not([data-mermaid-rendered="1"]):not([data-mermaid-rendering="1"])'))
-            // 折叠答案里的图表没有布局尺寸，mermaid 计算边线时会得到 NaN，
-            // 渲染出 “Syntax error in text”。先跳过，等答案展开后再渲染。
+            // 折叠答案里的图表容器宽度为 0，pele 量不到可用宽度、排版会错乱。
+            // 先跳过，等答案展开后由 useAnswer 再次触发 render。
             .filter(node => node.getClientRects().length > 0)
         if (!nodes.length) return
         nodes.forEach(node => node.setAttribute('data-mermaid-rendering', '1'))
 
+        // 读取站点注入的图表字体（--font-mermaid），与 Obsidian 的取值方式一致
+        let fontFamily
         try {
-            if (typeof mermaidModule.default.run === 'function') {
-                await mermaidModule.default.run({ nodes })
-                nodes.forEach(node => {
-                    node.setAttribute('data-mermaid-rendered', '1')
-                    node.removeAttribute('data-mermaid-rendering')
-                })
-            } else if (typeof mermaidModule.default.init === 'function') {
-                mermaidModule.default.init(undefined, nodes)
-                nodes.forEach(node => {
-                    node.setAttribute('data-mermaid-rendered', '1')
-                    node.removeAttribute('data-mermaid-rendering')
-                })
-            }
-        } catch (e) {
-            console.warn('Mermaid render error', e)
-            nodes.forEach(node => node.removeAttribute('data-mermaid-rendering'))
+            fontFamily = getComputedStyle(nodes[0]).getPropertyValue('--font-mermaid').trim() || undefined
+        } catch {
+            fontFamily = undefined
         }
+
+        // pele 的 mount 同步完成解析与绘制；响应式适配由它按容器宽度自行处理，
+        // 解析/渲染错误会以 .pele-error 气泡显示在图位置，不影响同页其它图。
+        nodes.forEach(node => {
+            const source = node.textContent.trim()
+            try {
+                node.__peleMounted = peleModule.mount(node, source, {
+                    config: OBSIDIAN_CONFIG,
+                    fontFamily,
+                    zoom: false,
+                    onError: (err) => console.warn('Pele render error', err)
+                })
+                node.setAttribute('data-mermaid-rendered', '1')
+            } catch (e) {
+                console.warn('Pele render error', e)
+            } finally {
+                node.removeAttribute('data-mermaid-rendering')
+            }
+        })
     }
 
     /**
@@ -218,16 +180,19 @@ export function useMermaid() {
             const svg = diagramEl.querySelector('svg')
             if (!svg || !contentEl) return false
 
-            // 取源图基准尺寸：优先页面上的实际渲染尺寸，其次 viewBox
-            const rect = svg.getBoundingClientRect()
-            let baseW = rect.width
-            let baseH = rect.height
+            // 取源图基准尺寸：优先 viewBox（pele 在容器里会等比缩小，页面尺寸会偏小），
+            // 没有 viewBox 时退回实际渲染尺寸
+            const vb = (svg.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number)
+            let baseW = 0
+            let baseH = 0
+            if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+                baseW = vb[2]
+                baseH = vb[3]
+            }
             if (!baseW || !baseH) {
-                const vb = (svg.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number)
-                if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
-                    baseW = vb[2]
-                    baseH = vb[3]
-                }
+                const rect = svg.getBoundingClientRect()
+                baseW = rect.width
+                baseH = rect.height
             }
             if (!baseW || !baseH) return false
 
