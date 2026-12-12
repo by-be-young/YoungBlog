@@ -104,8 +104,15 @@ const penActive = ref(false)
 const toolMode = ref('pen')
 const hasInk = ref(false)
 
-const INK_COLOR = 'rgba(30, 48, 72, 0.9)'
-const INK_WIDTH = 2.3
+/**
+ * 墨色不透明：半透明墨在笔画接缝处会叠加变深，
+ * 宽笔高速行笔时能看出一串深色小点，很像「串珠」。
+ */
+const INK_COLOR = '#1e3048'
+/** 基准笔宽（CSS px）：比早期 2.3 略粗一点，再叠加压力与速度带来的粗细变化 */
+const INK_BASE_WIDTH = 2.65
+const INK_MIN_WIDTH = 1.2
+const INK_MAX_WIDTH = 4.6
 const ERASE_RADIUS = 18
 const SAMPLE_DISTANCE_SQ = 2.25
 const PEN_CLICK_GUARD_MS = 700
@@ -201,9 +208,45 @@ function redraw() {
   if (eraserPoint) drawEraserPoint(eraserPoint, view)
 }
 
-function strokeWidth(stroke, point) {
-  const pressure = point.pressure > 0 ? Math.min(point.pressure, 1) : 0.5
-  return Math.max(0.7, stroke.width * (0.32 + pressure * 1.05))
+function pointWidth(point) {
+  return point.w > 0 ? point.w : INK_BASE_WIDTH
+}
+
+/**
+ * 钢笔感：压力为主、速度为辅，落笔前几点收锋。
+ * 压力大 → 笔画饱满，行笔快 → 笔画收细，像笔尖在纸上滑动时的粗细过渡。
+ */
+function resolveWidth(stroke, point, previous) {
+  const raw = point.pressure > 0 ? Math.min(point.pressure, 1) : 0.5
+  // 轻按接近 1.6px、重按 3.3px 左右：细的地方要真的细下去，钢笔感才明显
+  let target = INK_BASE_WIDTH * (0.45 + Math.pow(raw, 0.85) * 0.86)
+
+  if (previous) {
+    // 限制采样间隔，事件时间戳的抖动不该让笔画忽粗忽细
+    const dt = Math.min(32, Math.max(6, point.t - previous.t))
+    const speed = Math.hypot(point.x - previous.x, point.y - previous.y) / dt
+    stroke.lastSpeed = stroke.lastSpeed ? stroke.lastSpeed * 0.72 + speed * 0.28 : speed
+    target *= 1 - Math.min(0.3, stroke.lastSpeed * 0.4)
+  }
+
+  const index = stroke.points.length
+  if (index === 0) target *= 0.5
+  else if (index === 1) target *= 0.72
+  else if (index === 2) target *= 0.88
+  else if (index === 3) target *= 0.96
+
+  // 相邻点平滑，避免压力抖动把线条画成忽粗忽细的锯齿
+  const smoothed = stroke.lastWidth ? stroke.lastWidth * 0.55 + target * 0.45 : target
+  stroke.lastWidth = smoothed
+  const clamped = Math.max(INK_MIN_WIDTH, Math.min(INK_MAX_WIDTH, smoothed))
+
+  // 0.25px 一档 + 回差：线宽在档位边界轻微浮动时不来回跳档，
+  // 否则高速行笔会不断断成小段，视觉上像一串珠子
+  const bucket = stroke.lastBucket
+  if (bucket && Math.abs(clamped - bucket) < 0.12) return bucket
+  const next = Math.round(clamped * 4) / 4
+  stroke.lastBucket = next
+  return next
 }
 
 function prepareInk(stroke) {
@@ -213,7 +256,7 @@ function prepareInk(stroke) {
   ctx.lineJoin = 'round'
 }
 
-function drawDot(stroke, point, view) {
+function drawDot(point, view) {
   const x = point.x - view.x
   const y = point.y - view.y
   if (
@@ -225,7 +268,7 @@ function drawDot(stroke, point, view) {
     return
   }
 
-  ctx.lineWidth = strokeWidth(stroke, point)
+  ctx.lineWidth = pointWidth(point)
   ctx.beginPath()
   ctx.arc(x, y, ctx.lineWidth / 2, 0, Math.PI * 2)
   ctx.fill()
@@ -233,13 +276,16 @@ function drawDot(stroke, point, view) {
 
 /**
  * 把 [fromIndex, points.length) 区间的线段批量落屏。
- * 同一线宽的所有线段合并成一条路径、只发一次 stroke()，
- * 笔的原始事件频率很高，逐段 stroke 会把主线程压满。
+ * 同线宽的连续线段串成一条折线（而不是一段一个胶囊），
+ * 否则宽笔写在高速行笔时会看出「串珠」；
+ * 每种线宽只发一次 stroke()，避免高事件频率把主线程压满。
  */
 function paintSegments(stroke, fromIndex, view) {
   const points = stroke.points
   const margin = 8
   const buckets = new Map()
+  let prevWidth = 0
+  let run = null
 
   for (let index = fromIndex; index < points.length; index += 1) {
     const from = points[index - 1]
@@ -255,24 +301,37 @@ function paintSegments(stroke, fromIndex, view) {
       (y1 < -margin && y2 < -margin) ||
       (y1 > view.height + margin && y2 > view.height + margin)
     ) {
+      // 跳过的线段不能在画布上连成一条，断掉当前的折线
+      run = null
       continue
     }
 
-    const width = Math.round(((strokeWidth(stroke, from) + strokeWidth(stroke, to)) / 2) * 2) / 2
-    let segments = buckets.get(width)
-    if (!segments) {
-      segments = []
-      buckets.set(width, segments)
+    // 线宽已在采样时按 0.25px 量化，这里直接用起点宽度：
+    // 相邻段更容易落在同一档，长折线不会被切成一堆小段
+    const width = pointWidth(from)
+    let runs = buckets.get(width)
+    if (!runs) {
+      runs = []
+      buckets.set(width, runs)
     }
-    segments.push(x1, y1, x2, y2)
+
+    if (run && width === prevWidth) {
+      run.push(x2, y2)
+    } else {
+      run = [x1, y1, x2, y2]
+      runs.push(run)
+    }
+    prevWidth = width
   }
 
-  for (const [width, segments] of buckets) {
+  for (const [width, runs] of buckets) {
     ctx.lineWidth = width
     ctx.beginPath()
-    for (let index = 0; index < segments.length; index += 4) {
-      ctx.moveTo(segments[index], segments[index + 1])
-      ctx.lineTo(segments[index + 2], segments[index + 3])
+    for (const runPoints of runs) {
+      ctx.moveTo(runPoints[0], runPoints[1])
+      for (let index = 2; index < runPoints.length; index += 2) {
+        ctx.lineTo(runPoints[index], runPoints[index + 1])
+      }
     }
     ctx.stroke()
   }
@@ -291,13 +350,13 @@ function drawActiveTail() {
   const view = currentView()
   prepareInk(activeStroke)
   if (points.length === 1) {
-    drawDot(activeStroke, points[0], view)
+    drawDot(points[0], view)
     activeDrawnPoints = 1
     return
   }
 
   if (activeDrawnPoints === 0) {
-    drawDot(activeStroke, points[0], view)
+    drawDot(points[0], view)
     activeDrawnPoints = 1
   }
 
@@ -322,7 +381,7 @@ function drawStroke(stroke, view) {
   prepareInk(stroke)
 
   if (points.length === 1) {
-    drawDot(stroke, points[0], view)
+    drawDot(points[0], view)
     return
   }
 
@@ -349,6 +408,8 @@ function pagePoint(event) {
     x: event.clientX + window.scrollX,
     y: event.clientY + window.scrollY,
     pressure: typeof event.pressure === 'number' ? event.pressure : 0,
+    t: typeof event.timeStamp === 'number' ? event.timeStamp : performance.now(),
+    w: 0,
   }
   return point
 }
@@ -362,15 +423,21 @@ function expandBounds(stroke, point) {
 
 function beginStroke(event) {
   const point = pagePoint(event)
-  activeStroke = {
+  const stroke = {
     color: INK_COLOR,
-    width: INK_WIDTH,
-    points: [point],
+    width: INK_BASE_WIDTH,
+    points: [],
     minX: point.x,
     maxX: point.x,
     minY: point.y,
     maxY: point.y,
+    lastWidth: 0,
+    lastSpeed: 0,
+    lastBucket: 0,
   }
+  point.w = resolveWidth(stroke, point, null)
+  stroke.points.push(point)
+  activeStroke = stroke
   activeDrawnPoints = 0
   rawPainted = false
   activePointerId = event.pointerId
@@ -409,7 +476,10 @@ function appendStrokePoint(event) {
       x,
       y,
       pressure: typeof sample.pressure === 'number' ? sample.pressure : 0,
+      t: typeof sample.timeStamp === 'number' ? sample.timeStamp : performance.now(),
+      w: 0,
     }
+    point.w = resolveWidth(activeStroke, point, last)
     points.push(point)
     expandBounds(activeStroke, point)
     last = point
