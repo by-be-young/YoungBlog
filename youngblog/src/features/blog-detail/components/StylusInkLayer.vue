@@ -222,10 +222,13 @@ function resolveWidth(stroke, point, previous) {
   let target = INK_BASE_WIDTH * (0.45 + Math.pow(raw, 0.85) * 0.86)
 
   if (previous) {
-    // 限制采样间隔，事件时间戳的抖动不该让笔画忽粗忽细
-    const dt = Math.min(32, Math.max(6, point.t - previous.t))
-    const speed = Math.hypot(point.x - previous.x, point.y - previous.y) / dt
-    stroke.lastSpeed = stroke.lastSpeed ? stroke.lastSpeed * 0.72 + speed * 0.28 : speed
+    // 用间隔 3 个点的窗口估速度：单点间隔受事件时间戳抖动影响太大，
+    // 会让同一笔的线宽反复横跳，看起来像虚线
+    const points = stroke.points
+    const anchor = points.length >= 3 ? points[points.length - 3] : previous
+    const dt = Math.min(60, Math.max(8, point.t - anchor.t))
+    const speed = Math.hypot(point.x - anchor.x, point.y - anchor.y) / dt
+    stroke.lastSpeed = stroke.lastSpeed ? stroke.lastSpeed * 0.7 + speed * 0.3 : speed
     target *= 1 - Math.min(0.3, stroke.lastSpeed * 0.4)
   }
 
@@ -243,7 +246,7 @@ function resolveWidth(stroke, point, previous) {
   // 0.25px 一档 + 回差：线宽在档位边界轻微浮动时不来回跳档，
   // 否则高速行笔会不断断成小段，视觉上像一串珠子
   const bucket = stroke.lastBucket
-  if (bucket && Math.abs(clamped - bucket) < 0.12) return bucket
+  if (bucket && Math.abs(clamped - bucket) < 0.13) return bucket
   const next = Math.round(clamped * 4) / 4
   stroke.lastBucket = next
   return next
