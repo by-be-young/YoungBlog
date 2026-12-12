@@ -642,7 +642,17 @@ export function useMarkdown() {
         if (typeof html !== 'string' || !html) return html || ''
         return html.replace(
             /<table([^>]*)>([\s\S]*?)<\/table>/gi,
-            (_, attrs, body) => `<div class="md-table-wrap"><table${attrs}>${body}</table></div>`
+            (_, attrs, body) => `<div class="md-table-wrap"><table${attrs}>${wrapTableCells(body)}</table></div>`
+        )
+    }
+
+    // 单元格内容包一层，才能让 max-width 在自动表格布局里稳定生效；
+    // 直接给 td / th 设 max-width 会被表格布局忽略。
+    // (?=[\s>]) 确保只匹配 th / td 标签，不会把 <thead> 误当成 <th>。
+    function wrapTableCells(body) {
+        return body.replace(
+            /<(th|td)(?=[\s>])([^>]*)>([\s\S]*?)<\/\1>/gi,
+            (match, tag, attrs, inner) => `<${tag}${attrs}><div class="md-table-cell">${inner}</div></${tag}>`
         )
     }
 

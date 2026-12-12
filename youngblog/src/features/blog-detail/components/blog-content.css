@@ -662,6 +662,15 @@
   table-layout: auto;
 }
 
+/* 单列内容上限：桌面约 320px，窄屏随视口收缩到 128px；
+   表格本身仍按内容展开，整表不设 max-width，列多时由 .md-table-wrap 横向滚动。 */
+.article-content :deep(.md-table-cell) {
+  max-width: clamp(8rem, 32vw, 20rem);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
 .article-content :deep(thead th) {
   position: sticky;
   top: 0;
@@ -678,7 +687,7 @@
   letter-spacing: 0.04em;
   text-align: left;
   vertical-align: middle;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .article-content :deep(thead th + th) {
