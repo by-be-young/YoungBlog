@@ -9,6 +9,7 @@
   >
     <div class="container">
       <TOC
+        ref="tocRef"
         :content-html="renderedHtml"
         content-id="article-content"
         :fab-target="tocFabTarget"
@@ -92,10 +93,12 @@
     </div>
 
     <FloatingControls
+      :show-back="canJumpBack"
       @ready="tocFabTarget = $event"
       @toggle-immersive="toggleImmersive"
       @open-export="openExportModal"
       @open-display="openDisplayModal"
+      @back="handleJumpBack"
     />
 
     <StylusInkLayer ref="inkLayerRef" :page-key="blog?.id || ''" />
@@ -179,6 +182,7 @@ const wordCount = ref(null)
 const isArticleLoading = ref(false)
 const articleError = ref(false)
 const tocFabTarget = ref(null)
+const tocRef = ref(null)
 
 const prevBlog = ref(null)
 const nextBlog = ref(null)
@@ -208,6 +212,13 @@ const permalink = computed(() => {
   const { origin, pathname } = window.location
   return `${origin}${pathname}#/blog/${blog.value.id}`
 })
+
+/** 目录 / 正文内链跳转后，显示右下角「返回」球 */
+const canJumpBack = computed(() => Boolean(tocRef.value?.canGoBack))
+
+function handleJumpBack() {
+  tocRef.value?.goBack()
+}
 
 /* ---------------- 日期与沉浸提示 ---------------- */
 function formatDate(dateStr) {

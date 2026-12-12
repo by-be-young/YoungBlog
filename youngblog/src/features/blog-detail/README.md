@@ -19,10 +19,10 @@ id → blogStore.getBlogById → fetch(resolveUrl(blog.contentFile))
 | 组件 | 作用 |
 | --- | --- |
 | `BlogContent.vue` | 渲染 HTML 并绑定代码块 / Mermaid / 图片 / 习题 / 清单增强 |
-| `TOC.vue` | 目录视图：树渲染、滚动高亮、自动居中、进度条、移动端弹层 |
-| `composables/useBlogToc.js` | 目录数据、章节状态、滚动追踪与短文章布局 |
+| `TOC.vue` | 目录视图：树渲染、滚动高亮、自动居中、进度条、移动端弹层、文内引用拦截与返回 |
+| `composables/useBlogToc.js` | 目录数据、章节状态、滚动追踪、跳转栈与短文章布局 |
 | `PostNav.vue` | 上一篇 / 下一篇 / 相似文章 |
-| `FloatingControls.vue` | 详情页浮动控制（沉浸、字号、导出等） |
+| `FloatingControls.vue` | 详情页浮动控制（沉浸、字号、导出、文内跳转返回） |
 | `ExportModal.vue` | 导出 Markdown / 文本 |
 | `DisplayModal.vue` | 字号、行距等阅读参数 |
 | `StylusInkLayer.vue` | 触控笔迹层：笔书写、橡皮/撤销/清除，笔迹随滚动，离开页面即清空 |
@@ -35,6 +35,16 @@ id → blogStore.getBlogById → fetch(resolveUrl(blog.contentFile))
 - `exerciseMode` → `.md-task` 的隐藏 / 折叠 / 练习 / 展开。
 - `codeMode` → 代码块 `peek` / `collapse` / `expand`。
 - 切换由 `useSettings.apply(contentEl)` 落到 DOM。
+
+## 文内引用与返回
+
+- 正文 `[[#标题]]` 由 `useMarkdown` 渲染为 `<a class="internal-ref" data-section-target>`，
+  `href` 指向 `#/blog/:id?section=<headingId>`；裸 `#锚点` 在 Hash 路由下会跳到首页。
+- `useBlogToc` 在 `document` 上代理点击：命中 `.article-content a.internal-ref` 时阻止默认跳转，
+  调用 `scrollToNode` 平滑定位，并把跳转前的 `scrollY` 压入返回栈。
+- 目录点击与内链点击共用同一套跳转栈；右下角 `FloatingControls` 的返回球只在栈非空时出现，
+  点击后回到上一处位置。`?section=` 深链定位不产生返回记录。
+- 新增文内链接不要手写 `[文字](#锚点)`，规则见 `docs/产品/需求-文内跳转与返回.md`。
 
 ## 触控笔迹
 

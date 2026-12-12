@@ -25,6 +25,8 @@ import {
   computeReadingProgress,
   createTocModel,
   pickActiveNode,
+  popJumpOrigin,
+  pushJumpOrigin,
   resolveActivePath,
 } from './tocModel'
 
@@ -69,7 +71,13 @@ function emptyModel() {
 }
 
 export function useBlogToc(options) {
-  const { contentHtml, contentId, isCompact } = options
+  const {
+    contentHtml,
+    contentId,
+    isCompact,
+    routeKey = () => '',
+    goRouteBack = null,
+  } = options
 
   const tree = shallowRef([])
   const progress = ref(0)
@@ -80,6 +88,7 @@ export function useBlogToc(options) {
   const activeLeafId = ref('')
   const isShortArticle = ref(false)
   const hasHeadings = ref(false)
+  const canGoBack = ref(false)
 
   const listWrapRef = ref(null)
   const tocListRef = ref(null)
@@ -106,6 +115,9 @@ export function useBlogToc(options) {
 
   /** @type {{ nodeId: string, targetTop: number, arrived: boolean, startedAt: number, lastY: number, lastMoveAt: number } | null} */
   let pin = null
+
+  /** @type {Array<{ route: string, top: number, nodeId: string }>} */
+  let jumpOrigins = []
 
   let mounted = false
   let buildSeq = 0
@@ -628,6 +640,78 @@ export function useBlogToc(options) {
 
   /* ==================== 对外交互 ==================== */
 
+  function syncCanGoBack() {
+    canGoBack.value = jumpOrigins.length > 0
+  }
+
+  /**
+   * 跳转前把当前位置压栈，供右下角「返回」球回退。
+   * 只记录用户主动跳转；深链定位（instant）不产生返回记录。
+   */
+  function recordJumpOrigin() {
+    jumpOrigins = pushJumpOrigin(jumpOrigins, {
+      route: routeKey(),
+      top: readScrollY(),
+      nodeId: activeNodeId.value,
+    })
+    syncCanGoBack()
+  }
+
+  /**
+   * 回到上一次跳转前的位置。
+   * 起点不在当前文章时（预留给跨文章引用），退回浏览器上一页。
+   */
+  function goBack() {
+    const { origin, stack } = popJumpOrigin(jumpOrigins)
+    jumpOrigins = stack
+    syncCanGoBack()
+    if (!origin) return
+
+    clearPin()
+    const sameRoute = !origin.route || origin.route === routeKey()
+    if (sameRoute) {
+      window.scrollTo({
+        top: origin.top,
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      })
+      scheduleSync()
+      return
+    }
+
+    if (typeof goRouteBack === 'function') goRouteBack()
+    else window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  /**
+   * 正文里的 `[[#标题]]` 链接统一拦截：
+   * Hash 路由下原生 `#id` 会跳到首页，必须走目录的滚动定位。
+   */
+  function onContentClick(event) {
+    if (
+      event.defaultPrevented ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button !== 0
+    ) {
+      return
+    }
+
+    const target = event.target instanceof Element ? event.target.closest('a.internal-ref') : null
+    if (!target) return
+
+    const root = resolveRoot()
+    if (!root || !root.contains(target)) return
+
+    const id = target.getAttribute('data-section-target') || ''
+    const node = id ? findNode(id) : null
+    if (!node?.el?.isConnected) return
+
+    event.preventDefault()
+    scrollToNode(node)
+  }
+
   function toggleRoot(node) {
     if (!node?.children?.length) return
 
@@ -678,6 +762,9 @@ export function useBlogToc(options) {
     const branchWillOpen = Boolean(
       rootNode?.children?.length && openRootId.value !== rootId,
     )
+
+    // 只有用户主动跳转且确实产生位移时才记录起点，重复点击同一节不叠加。
+    if (!instant && Math.abs(targetTop - readScrollY()) > 4) recordJumpOrigin()
 
     if (rootId) {
       openRootId.value = rootId
@@ -835,6 +922,8 @@ export function useBlogToc(options) {
     contentTop = 0
     contentHeight = 0
     pin = null
+    jumpOrigins = []
+    syncCanGoBack()
     if (pinTimer) {
       clearTimeout(pinTimer)
       pinTimer = null
@@ -859,6 +948,12 @@ export function useBlogToc(options) {
 
   watch(() => [contentHtml(), contentId()], rebuild, { flush: 'post' })
 
+  // 切换文章 / 章节深链变化后，旧文章的返回记录不再有意义。
+  watch(routeKey, () => {
+    jumpOrigins = []
+    syncCanGoBack()
+  })
+
   watch(isCompact, () => {
     if (!mounted) return
     measureShortArticle()
@@ -874,6 +969,7 @@ export function useBlogToc(options) {
     window.addEventListener('keydown', onUserIntent)
     window.addEventListener('pointerdown', onUserIntent, true)
     document.addEventListener('load', onResourceLoad, true)
+    document.addEventListener('click', onContentClick)
     bindListListeners()
     observeBodyState()
 
@@ -907,6 +1003,7 @@ export function useBlogToc(options) {
     window.removeEventListener('keydown', onUserIntent)
     window.removeEventListener('pointerdown', onUserIntent, true)
     document.removeEventListener('load', onResourceLoad, true)
+    document.removeEventListener('click', onContentClick)
     unbindListListeners()
 
     clearPin()
@@ -939,12 +1036,14 @@ export function useBlogToc(options) {
     activeLeafId,
     isShortArticle,
     hasHeadings,
+    canGoBack,
     listWrapRef,
     tocListRef,
     indicatorRef,
     bugRef,
     toggleRoot,
     scrollToNode,
+    goBack,
     refresh,
     findNode,
   }

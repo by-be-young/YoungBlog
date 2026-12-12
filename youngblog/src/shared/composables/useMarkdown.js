@@ -124,11 +124,80 @@ export function useMarkdown() {
     }
 
     // ==================== 标题 ID 与内部引用 ====================
+    /**
+     * 内部引用的原始文本，按本次渲染的占位符序号缓存。
+     * 每次 renderMarkdown 前清空，避免上一篇的引用串到下一篇。
+     */
+    const internalRefPlaceholders = []
+
+    /** 把标题 / 引用文本归一化后再比对，反引号、强调符号不参与匹配 */
+    function normalizeReferenceLabel(value) {
+        return String(value ?? '')
+            .replace(/`([^`]*)`/g, '$1')
+            .replace(/\*\*([^*]+)\*\*/g, '$1')
+            .replace(/__([^_]+)__/g, '$1')
+            .replace(/\*([^*]+)\*/g, '$1')
+            .replace(/~~([^~]+)~~/g, '$1')
+            .replace(/\s+/g, ' ')
+            .trim()
+    }
+
+    /**
+     * 将 `[[#标题]]` 替换为占位符，交给 marked 之后再还原成链接。
+     * 代码块与行内代码里的同形文本保持字面量，不参与解析。
+     */
+    function stashInternalRefs(markdown) {
+        internalRefPlaceholders.length = 0
+        if (typeof markdown !== 'string' || !markdown.includes('[[#')) return markdown || ''
+
+        const protectedFragments = []
+        const stash = (match) => {
+            const key = `@@REFCODE_${protectedFragments.length}@@`
+            protectedFragments.push(match)
+            return key
+        }
+
+        let text = markdown
+            .replace(/```[\s\S]*?```/g, stash)
+            .replace(/~~~[\s\S]*?~~~/g, stash)
+            .replace(/`[^`\n]*`/g, stash)
+
+        text = text.replace(/\[\[#([^[\]\n]+)\]\]/g, (match, inner) => {
+            const raw = String(inner || '').trim()
+            if (!raw) return match
+            // 标题里常带 `code`，占位符需要先还原再参与文本匹配
+            const restored = raw
+                .replace(/@@REFCODE_(\d+)@@/g, (_, num) => protectedFragments[parseInt(num, 10)] || '')
+                .trim()
+            const idx = internalRefPlaceholders.length
+            internalRefPlaceholders.push({ raw: restored })
+            return `@@INTERNALREF_${idx}@@`
+        })
+
+        return text.replace(/@@REFCODE_(\d+)@@/g, (_, num) => protectedFragments[parseInt(num, 10)] || '')
+    }
+
+    /**
+     * Hash 路由下不能直接写 `#heading`：那会把 `#/blog/:id` 整个冲掉。
+     * 这里生成带 `?section=` 的站内深链，普通点击再由 useBlogToc 拦截为平滑滚动。
+     */
+    function buildSectionHref(targetId) {
+        const hashPath = String(window.location?.hash || '').replace(/^#/, '').split('?')[0]
+        if (hashPath.startsWith('/blog/')) {
+            return `#${hashPath}?section=${encodeURIComponent(targetId)}`
+        }
+        return `#${encodeURIComponent(targetId)}`
+    }
+
     function assignHeadingIdsAndLinkifyRefs(rootEl) {
         if (!rootEl) return
         const STAR_SUFFIX_RE = /(?:【\s*[!！]\s*】|\[\s*[!！]\s*\]|［\s*[!！]\s*］)\s*$/
         const map = new Map()
         const usedIds = new Set()
+        const registerRef = (label, id) => {
+            const key = normalizeReferenceLabel(label)
+            if (key && !map.has(key)) map.set(key, id)
+        }
         rootEl.querySelectorAll('h1, h2, h3').forEach(h => {
             const rawText = (h.textContent || '').trim()
             if (!rawText) return
@@ -157,9 +226,9 @@ export function useMarkdown() {
             }
             usedIds.add(id)
             h.id = id
-            map.set(rawText, id)
-            map.set(cleanText, id)
-            map.set(cleanText.toLowerCase().replace(/\s+/g, '-'), id)
+            registerRef(rawText, id)
+            registerRef(cleanText, id)
+            registerRef(cleanText.toLowerCase().replace(/\s+/g, '-'), id)
         })
         // 替换 [[#标题]] 引用
         const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null, false)
@@ -177,16 +246,18 @@ export function useMarkdown() {
             while ((m = re.exec(txt)) !== null) {
                 const before = txt.slice(last, m.index)
                 if (before) parts.push(document.createTextNode(before))
-                const refText = (window.__internalRefPlaceholders?.[parseInt(m[1], 10)]?.raw || '').trim()
+                const rawRef = (internalRefPlaceholders[parseInt(m[1], 10)]?.raw || '').trim()
+                const refText = normalizeReferenceLabel(rawRef)
                 const targetId = map.get(refText) || map.get(refText.toLowerCase().replace(/\s+/g, '-'))
                 if (targetId) {
                     const a = document.createElement('a')
-                    a.setAttribute('href', '#' + targetId)
+                    a.setAttribute('href', buildSectionHref(targetId))
+                    a.setAttribute('data-section-target', targetId)
                     a.className = 'internal-ref'
                     a.textContent = refText
                     parts.push(a)
                 } else {
-                    parts.push(document.createTextNode(`[[#${refText}]]`))
+                    parts.push(document.createTextNode(`[[#${rawRef}]]`))
                 }
                 last = m.index + m[0].length
             }
@@ -703,6 +774,7 @@ export function useMarkdown() {
         let md = stripFrontMatter(rawMarkdown)
         md = transformObsidianImageEmbeds(md)
         md = normalizeOrderedListIndentation(md)
+        md = stashInternalRefs(md)
 
         // 2. 处理自定义块（返回 HTML 片段，其中数学公式已被替换为占位符）
         let html = processCustomBlocks(md, marked)

@@ -18,6 +18,34 @@
     </button>
 
     <button
+      v-if="showBack"
+      class="floating-btn jump-back-btn"
+      type="button"
+      :title="i18n.get('back_to_previous')"
+      :aria-label="i18n.get('back_to_previous')"
+      @click="handleBack"
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+        <path
+          d="M10 7L5 12l5 5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M6 12h8.5a4.5 4.5 0 1 1 0 9H13"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </button>
+
+    <button
       v-show="showTop"
       class="floating-btn back-to-top-btn"
       type="button"
@@ -76,34 +104,6 @@
         @click="handleDisplay"
       >
         <i class="fas fa-eye" aria-hidden="true"></i>
-      </button>
-
-      <button
-        v-if="showBack"
-        class="floating-btn sub-btn"
-        type="button"
-        :title="i18n.get('back_to_previous')"
-        :aria-label="i18n.get('back_to_previous')"
-        @click="handleBack"
-      >
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-          <path
-            d="M10 7L5 12l5 5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.4"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-          <path
-            d="M6 12h8.5a4.5 4.5 0 1 1 0 9H13"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.4"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
       </button>
     </div>
   </div>
@@ -344,6 +344,24 @@ onUnmounted(() => {
   display: none;
 }
 
+/* 文内跳转后的「返回」球：常驻在最下方，点一次退回上一处阅读位置 */
+.jump-back-btn {
+  color: var(--notice-accent-strong);
+  animation: jump-back-pop 0.24s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+@keyframes jump-back-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.86);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @media (max-width: 900px) {
   #floating-controls {
     flex-direction: column-reverse;
@@ -414,6 +432,7 @@ onUnmounted(() => {
   .sub-btn,
   .sub-btns-wrapper {
     transition: none;
+    animation: none;
   }
 }
 </style>

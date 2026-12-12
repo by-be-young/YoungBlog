@@ -10,6 +10,8 @@ import {
   createTocModel,
   normalizeHeadingLabel,
   pickActiveNode,
+  popJumpOrigin,
+  pushJumpOrigin,
   resolveActivePath,
 } from '../src/features/blog-detail/composables/tocModel.js'
 
@@ -520,6 +522,44 @@ test('progress: 沉浸模式导航高度为 0 时可用区更大', () => {
 test('progress: 极端负值仍夹在 0..100', () => {
   const value = computeReadingProgress({ ...base, rootTop: -99999, rootHeight: 2000 })
   assert.equal(value, 100)
+})
+
+/* ==================== 跳转起点栈 ==================== */
+
+test('jump: 记录起点', () => {
+  const stack = pushJumpOrigin([], { route: '/blog/1', top: 320, nodeId: 'a' })
+  assert.deepEqual(stack, [{ route: '/blog/1', top: 320, nodeId: 'a' }])
+})
+
+test('jump: 同一位置重复记录不叠加', () => {
+  const first = pushJumpOrigin([], { route: '/blog/1', top: 320 })
+  const second = pushJumpOrigin(first, { route: '/blog/1', top: 321 })
+  assert.equal(second.length, 1)
+})
+
+test('jump: 不同位置依次入栈并可逐级回退', () => {
+  let stack = pushJumpOrigin([], { route: '/blog/1', top: 100 })
+  stack = pushJumpOrigin(stack, { route: '/blog/1', top: 900 })
+  const popped = popJumpOrigin(stack)
+  assert.equal(popped.origin.top, 900)
+  assert.equal(popped.stack.length, 1)
+  assert.equal(popped.stack[0].top, 100)
+})
+
+test('jump: 超过上限丢弃最早记录', () => {
+  let stack = []
+  for (let i = 0; i < 30; i += 1) {
+    stack = pushJumpOrigin(stack, { route: '/blog/1', top: i * 100 })
+  }
+  assert.equal(stack.length, 20)
+  assert.equal(stack[0].top, 1000)
+  assert.equal(stack[19].top, 2900)
+})
+
+test('jump: 空栈回退返回 null', () => {
+  const popped = popJumpOrigin([])
+  assert.equal(popped.origin, null)
+  assert.deepEqual(popped.stack, [])
 })
 
 /* ==================== 统计 ==================== */

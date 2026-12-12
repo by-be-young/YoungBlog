@@ -226,19 +226,26 @@ const {
   activeChildId,
   activeLeafId,
   isShortArticle,
+  canGoBack,
   listWrapRef,
   tocListRef,
   indicatorRef,
   bugRef,
   toggleRoot,
   scrollToNode,
+  goBack,
   refresh,
   findNode,
 } = useBlogToc({
   contentHtml: () => props.contentHtml,
   contentId: () => props.contentId,
   isCompact,
+  routeKey: () => route.fullPath,
+  goRouteBack: () => router.back(),
 })
+
+// 详情页用「返回」悬浮球回到跳转前的位置：状态与动作都由目录这一侧维护。
+defineExpose({ canGoBack, goBack })
 
 const teleportTarget = computed(() => props.fabTarget || fallbackFabTarget.value)
 const hasContent = computed(() => Boolean(props.contentHtml))

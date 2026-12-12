@@ -141,6 +141,47 @@ export function resolveActivePath(node) {
   }
 }
 
+/** 跳转起点栈的上限，防止长文反复跳转后无限增长 */
+export const JUMP_STACK_LIMIT = 20
+
+/**
+ * 记录一次文内跳转的起点。
+ *
+ * 同一位置连续点击（例如重复点同一个目录项）不重复入栈；
+ * 超过上限时丢弃最早的记录，保证「返回」始终回到最近的阅读位置。
+ *
+ * @param {Array<{ route?: string, top: number, nodeId?: string }>} stack
+ * @param {{ route?: string, top: number, nodeId?: string }} origin
+ * @param {number} [limit]
+ * @returns {Array<{ route: string, top: number, nodeId: string }>}
+ */
+export function pushJumpOrigin(stack, origin, limit = JUMP_STACK_LIMIT) {
+  const list = Array.isArray(stack) ? stack.slice() : []
+  const top = Math.max(0, Math.round(Number(origin?.top) || 0))
+  const route = String(origin?.route || '')
+  const nodeId = String(origin?.nodeId || '')
+
+  const last = list[list.length - 1]
+  if (last && last.route === route && Math.abs(last.top - top) <= 2) {
+    return list
+  }
+
+  list.push({ route, top, nodeId })
+  while (list.length > limit) list.shift()
+  return list
+}
+
+/**
+ * 取出最近一次跳转起点。
+ * @param {Array<{ route?: string, top: number, nodeId?: string }>} stack
+ * @returns {{ origin: { route: string, top: number, nodeId: string } | null, stack: Array }}
+ */
+export function popJumpOrigin(stack) {
+  const list = Array.isArray(stack) ? stack.slice() : []
+  const origin = list.pop() || null
+  return { origin, stack: list }
+}
+
 /**
  * 找到「最后一个落在判定线之上的标题」。
  *

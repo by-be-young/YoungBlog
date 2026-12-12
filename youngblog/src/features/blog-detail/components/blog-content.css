@@ -258,6 +258,19 @@
   text-decoration-color: rgba(47, 111, 131, 0.45);
 }
 
+/* 文内引用：虚线下划线 + 跳转手势，和普通外链区分 */
+.article-content :deep(a.internal-ref) {
+  color: #2f6f83;
+  text-decoration-style: dashed;
+  text-decoration-color: rgba(47, 111, 131, 0.42);
+  cursor: pointer;
+}
+
+.article-content :deep(a.internal-ref:hover) {
+  color: #c84070;
+  text-decoration-color: rgba(200, 64, 112, 0.45);
+}
+
 .article-content :deep(hr) {
   position: relative;
   width: min(100%, 420px);
