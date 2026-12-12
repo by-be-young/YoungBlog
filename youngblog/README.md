@@ -29,7 +29,7 @@
 | 状态 | Pinia（Setup Store） | 博客数据、语言、设置、音乐、背景 |
 | 构建 | Vite 8 | 开发服务器、生产构建、`base` 切换 |
 | 内容解析 | marked + gray-matter | Markdown 渲染与 frontmatter 解析 |
-| 增强 | highlight.js / KaTeX / Mermaid | 代码高亮、公式、图表 |
+| 增强 | highlight.js / KaTeX / pele | 代码高亮、公式、Mermaid 语法图表 |
 | 样式 | 原生 CSS（全局 + scoped） | 无 UI 框架，自定义主题与响应式 |
 | 工具 | ESLint + oxlint + Prettier | 代码质量与格式 |
 

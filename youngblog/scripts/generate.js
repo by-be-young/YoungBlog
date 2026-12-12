@@ -242,7 +242,7 @@ async function appendAnnouncementIfProvided() {
         const raw = await fs.readFile(ANNOUNCEMENTS_JSON, 'utf8');
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) existing = parsed;
-    } catch (e) {
+    } catch {
         existing = [];
     }
 
@@ -331,8 +331,8 @@ async function generateBackgroundImagesManifest() {
     let entries = [];
     try {
         entries = await fs.readdir(BACKGROUND_DIR, { withFileTypes: true });
-    } catch (e) {
-        entries = []; // 目录不存在时静默处理
+    } catch {
+        // 目录不存在时静默处理
     }
 
     // 筛选图片文件并转换为前端可用的相对路径
@@ -367,8 +367,8 @@ async function main() {
     try {
         const manifestStat = await fs.stat(OUTPUT_JSON);
         previousManifestMtime = manifestStat.mtime;
-    } catch (e) {
-        previousManifestMtime = null;
+    } catch {
+        // 首次生成或清单缺失时保持 null
     }
 
     // 步骤 1：处理公告追加
@@ -384,7 +384,7 @@ async function main() {
         if (Array.isArray(parsed)) {
             existingBlogs = parsed;
         }
-    } catch (e) {
+    } catch {
         existingBlogs = [];
     }
 

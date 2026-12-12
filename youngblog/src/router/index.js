@@ -83,7 +83,7 @@ const router = createRouter({
 })
 
 // 全局前置守卫：设置页面标题
-router.beforeEach((to, from) => {
+router.beforeEach((to) => {
   const defaultTitle = 'YoungBlog'
   const title = to.meta?.title
   document.title = title ? `${title} | YoungBlog` : defaultTitle

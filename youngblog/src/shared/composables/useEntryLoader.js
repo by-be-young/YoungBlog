@@ -154,7 +154,7 @@ const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve
 
 const frames = async (count = 2) => {
   for (let i = 0; i < count; i += 1) {
-    // eslint-disable-next-line no-await-in-loop
+     
     await frame()
   }
 }
@@ -180,7 +180,7 @@ const preloadImage = (src) => {
     const finish = async () => {
       try {
         if (img.decode) await img.decode()
-      } catch (e) {
+      } catch {
         /* 解码失败也不阻塞入场 */
       }
       resolve(src)
@@ -189,7 +189,7 @@ const preloadImage = (src) => {
     img.onerror = () => resolve(null)
     try {
       img.fetchPriority = 'high'
-    } catch (e) {
+    } catch {
       /* 忽略 */
     }
     img.src = src
@@ -204,7 +204,7 @@ const fetchJSON = async (path) => {
     const res = await fetch(resolveUrl(path))
     if (!res.ok) return null
     return await res.json()
-  } catch (e) {
+  } catch {
     return null
   }
 }
@@ -334,7 +334,7 @@ export function useEntryLoader(options = {}) {
       percent.value < boundary &&
       performance.now() < deadline
     ) {
-      // eslint-disable-next-line no-await-in-loop
+       
       await wait(24)
     }
   }
@@ -359,7 +359,7 @@ export function useEntryLoader(options = {}) {
       tasks.map(async (task) => {
         try {
           await task()
-        } catch (e) {
+        } catch {
           /* 单个任务失败不影响入场 */
         }
         done += 1

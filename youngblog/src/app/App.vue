@@ -12,7 +12,7 @@
     </div>
 
     <!-- 萤火虫效果 -->
-    <Fireflies v-if="showFireflies" />
+    <BackgroundFireflies v-if="showFireflies" />
 
     <!-- 导航栏 -->
     <AppNavbar />
@@ -48,7 +48,7 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppNavbar from '@/shared/layout/AppNavbar.vue'
 import AppFooter from '@/shared/layout/AppFooter.vue'
-import Fireflies from '@/shared/components/Fireflies.vue'
+import BackgroundFireflies from '@/shared/components/BackgroundFireflies.vue'
 import SearchPanel from '@/shared/components/SearchPanel.vue'
 import SettingsModal from '@/shared/components/SettingsModal.vue'
 import AnnouncementModal from '@/shared/components/AnnouncementModal.vue'

@@ -32,7 +32,7 @@ export function useChecklist() {
             if (!raw) return {}
             const data = JSON.parse(raw)
             return data && typeof data === 'object' ? data : {}
-        } catch (_) {
+        } catch {
             return {}
         }
     }
@@ -42,7 +42,7 @@ export function useChecklist() {
         if (!storageKey) return
         try {
             localStorage.setItem(STORAGE_PREFIX + storageKey, JSON.stringify(data))
-        } catch (_) { /* 隐私模式 / 配额不足时静默降级 */ }
+        } catch { /* 隐私模式 / 配额不足时静默降级 */ }
     }
 
     // ==================== 进度条 ====================

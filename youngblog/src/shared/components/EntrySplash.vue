@@ -279,7 +279,6 @@ const onSplashClick = () => {
 
 const waitSettled = async () => {
   while (!isSettled.value && !cancelled) {
-    // eslint-disable-next-line no-await-in-loop
     await delay(50)
   }
 }

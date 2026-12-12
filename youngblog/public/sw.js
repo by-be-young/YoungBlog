@@ -90,7 +90,7 @@ async function handleNavigate(request) {
       await cache.put(SHELL_URL, response.clone())
     }
     return response
-  } catch (error) {
+  } catch {
     const cached = await cache.match(SHELL_URL)
     if (cached) return cached
     return new Response('离线状态且没有可用缓存，请联网后重试。', {

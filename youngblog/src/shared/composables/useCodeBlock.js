@@ -20,7 +20,7 @@ export function useCodeBlock() {
                 await navigator.clipboard.writeText(t)
                 return true
             }
-        } catch (_) { }
+        } catch { /* 回退到 execCommand */ }
         try {
             const ta = document.createElement('textarea')
             ta.value = t
@@ -31,7 +31,7 @@ export function useCodeBlock() {
             const ok = document.execCommand('copy')
             document.body.removeChild(ta)
             return !!ok
-        } catch (_) { return false }
+        } catch { return false }
     }
 
     /**
@@ -509,7 +509,7 @@ export function useCodeBlock() {
                     // 按钮文案表示"当前状态"
                     updateToggleButton(container, container.dataset.codeState || 'expanded')
                 })
-            } catch (_) { }
+            } catch { /* 语言切换时忽略单个块的更新失败 */ }
         }
 
         if (!window.__codeblockI18nBound) {

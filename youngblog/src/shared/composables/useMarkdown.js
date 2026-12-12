@@ -7,53 +7,22 @@
  * 注：marked 和 highlight.js 在 renderMarkdown 中按需动态导入，
  *     避免 BlogContent 仅使用 annotateTaskLabels 时打包这两个大库。
  */
-import { useI18nStore } from '@/shared/stores/i18nStore'
-import { useSettingsStore } from '@/shared/stores/settingsStore'
 import { useMermaid } from './useMermaid'
 import { useCodeBlock } from './useCodeBlock'
 import { useAnswer } from './useAnswer'
 import { useImageViewer } from './useImageViewer'
 
 export function useMarkdown() {
-    const i18n = useI18nStore()
-    const settings = useSettingsStore()
     const { render: renderMermaid } = useMermaid()
     const { enhance: enhanceCodeBlocks } = useCodeBlock()
     const { bindAll: bindAnswers } = useAnswer()
     const { init: initImageViewer } = useImageViewer()
 
     // ==================== 工具函数 ====================
-    function escapeHtml(value) {
-        const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
-        return String(value).replace(/[&<>"]/g, ch => map[ch])
-    }
-
     function getSiteBasePath() {
         const pathname = window.location?.pathname || '/'
         const idx = pathname.lastIndexOf('/')
         return idx >= 0 ? pathname.slice(0, idx + 1) : '/'
-    }
-
-    async function copyTextToClipboard(text) {
-        const t = String(text || '')
-        if (!t) return false
-        try {
-            if (navigator?.clipboard?.writeText) {
-                await navigator.clipboard.writeText(t)
-                return true
-            }
-        } catch (_) { /* 剪贴板不可用时回退到 execCommand */ }
-        try {
-            const ta = document.createElement('textarea')
-            ta.value = t
-            ta.setAttribute('readonly', '')
-            ta.style.cssText = 'position:fixed;left:-9999px;top:0'
-            document.body.appendChild(ta)
-            ta.select()
-            const ok = document.execCommand('copy')
-            document.body.removeChild(ta)
-            return !!ok
-        } catch (_) { return false }
     }
 
     // ==================== Front Matter 剥离 ====================
@@ -140,7 +109,7 @@ export function useMarkdown() {
                     return
                 }
                 img.setAttribute('src', new URL(src, mdBase).href)
-            } catch (_) { /* 资源路径非法时保留原始 src */ }
+            } catch { /* 资源路径非法时保留原始 src */ }
         })
     }
 
@@ -453,13 +422,11 @@ export function useMarkdown() {
             }
             if (seg.type === 'anspart' && seg.sub === 'answer') {
                 let analysisHtml = ''
-                let analysisRaw = ''
                 let j = i + 1
                 for (; j < segments.length; j++) {
                     const s2 = segments[j]
                     if (s2.type === 'anspart' && s2.sub === 'analysis') {
                         analysisHtml = s2.content || ''
-                        analysisRaw = s2.raw || ''
                         break
                     }
                     if (s2.type === 'text' && (s2.content || '').trim() === '') continue
@@ -684,7 +651,7 @@ export function useMarkdown() {
                             throwOnError: false,
                             strict: false
                         })
-                    } catch (_) {
+                    } catch {
                         span.textContent = isDisplay ? `$$${tex}$$` : `$${tex}$`
                     }
                 }

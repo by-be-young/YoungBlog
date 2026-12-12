@@ -15,10 +15,7 @@ let peleModule = null
  * cScale0-7 / pie1-8 为博客的低饱和马卡龙色阶。
  */
 const OBSIDIAN_CONFIG = {
-    startOnLoad: false,
-    securityLevel: 'strict',
     themeVariables: {
-        fontFamily: 'var(--font-mermaid)',
         cScale0: '#e7efe4',
         cScale1: '#f3ecdf',
         cScale2: '#e5eef2',
@@ -88,7 +85,7 @@ export function useMermaid() {
         nodes.forEach(node => {
             const source = node.textContent.trim()
             try {
-                node.__peleMounted = peleModule.mount(node, source, {
+                peleModule.mount(node, source, {
                     config: OBSIDIAN_CONFIG,
                     fontFamily,
                     zoom: false,

@@ -10,7 +10,7 @@
 | `AnnouncementModal.vue` | 首次进入的公告弹窗（结构化阅读 + 章节索引 + 底部入口） | `App.vue` |
 | `AnnouncementContent.vue` | 公告结构化渲染（标题 / 章节 / 分组 / 列表 / 寄语），`variant="modal"` 或 `"card"` | `AnnouncementModal.vue`、`AnnouncementsView.vue` |
 | `FloatingControls.vue` | 全局浮动按钮（设置 / 公告 / 音乐） | `App.vue` |
-| `Fireflies.vue` | 归档 / 分类 / 系列 / 快捷链接页的萤火虫装饰 | `App.vue` |
+| `BackgroundFireflies.vue` | 归档 / 分类 / 系列 / 快捷链接页的萤火虫装饰 | `App.vue` |
 | `LicenseNotice.vue` | 文章底部版权说明 | `BlogDetailView.vue` |
 
 ## 约定
@@ -18,7 +18,7 @@
 - 组件通过 props / emits 与外部交互，不直接读取路由参数。
 - 弹窗类组件必须支持 Esc 关闭，并在关闭后归还焦点。
 - 新增全局组件前，先确认是否真的跨两个以上功能域使用。
-- 纯装饰组件（如 `Fireflies`）应设置 `aria-hidden="true"`。
+- 纯装饰组件（如 `BackgroundFireflies`）应设置 `aria-hidden="true"`。
 
 ## 注意
 

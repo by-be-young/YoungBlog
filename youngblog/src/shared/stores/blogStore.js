@@ -126,7 +126,6 @@ export const useBlogStore = defineStore('blog', () => {
             }
 
             blogs.value = data
-            console.log('[BlogStore] 成功加载博客数据，共', data.length, '篇')
 
         } catch (e) {
             error.value = e.message

@@ -1417,20 +1417,6 @@
   width: 100%;
 }
 
-.article-content :deep(.answer-type-badge) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px 11px;
-  border: 1px solid rgba(155, 143, 196, 0.20);
-  border-radius: 999px;
-  background: rgba(238, 234, 249, 0.82);
-  color: #68588e;
-  font-family: '仓耳今楷01', 'Segoe UI', sans-serif;
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
 
 .article-content :deep(.answer-submit) {
   display: inline-flex;

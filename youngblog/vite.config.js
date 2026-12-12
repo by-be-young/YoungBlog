@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import path from 'path'
+import { fileURLToPath, URL } from 'node:url'
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(({ mode }) => {
   // 根据 mode 判断：'github' 模式用子路径，其他（默认）用根路径
   let base = '/'
   if (mode === 'github') {
@@ -14,7 +14,7 @@ export default defineConfig(({ command, mode }) => {
     base: base,
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, './src')
+        '@': fileURLToPath(new URL('./src', import.meta.url))
       }
     },
     server: {

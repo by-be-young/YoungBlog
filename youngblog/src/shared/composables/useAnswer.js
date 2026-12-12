@@ -6,7 +6,7 @@ import { ref } from 'vue'
 import { useI18nStore } from '@/shared/stores/i18nStore'
 import { useMermaid } from './useMermaid'
 
-export function useAnswer(rootRef) {
+export function useAnswer() {
     const i18n = useI18nStore()
     const { render: renderMermaid } = useMermaid()
     const taskStats = ref({ total: 0, answered: 0, correct: 0 })
