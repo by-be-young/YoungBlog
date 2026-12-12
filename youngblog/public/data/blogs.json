@@ -22,7 +22,7 @@
     {
         "id": 1311744054,
         "title": "编译理论总复习",
-        "excerpt": "按编译流程串起概念、算法与题型，附 2018–2022 年期末真题的完整解析。",
+        "excerpt": "从一条赋值语句看懂编译流程，结合 2018–2022 年期末题练习自动机、语法分析、运行栈与代码优化。",
         "date": "2026-11-24",
         "image": "assets/images/blog_bg.webp",
         "tags": [
@@ -37,8 +37,8 @@
         "chapter": "3-总复习",
         "contentFile": "blogs/三上/编译/工具与总结/编译理论总复习.md",
         "recommended": true,
-        "wordCount": 70129,
-        "lastEditedDate": "2026-12-12"
+        "wordCount": 50597,
+        "lastEditedDate": "2026-12-13"
     },
     {
         "id": 3091232049,
