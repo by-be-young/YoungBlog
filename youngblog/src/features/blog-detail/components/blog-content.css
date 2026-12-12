@@ -521,41 +521,7 @@
 
 /* ==================== Mermaid ==================== */
 
-/* 图不是代码：外框更淡，工具条退到背景里，让图本身成为主角 */
-.article-content :deep(.mermaid-block) {
-  border-color: rgba(117, 171, 151, 0.12);
-  box-shadow: none;
-}
-
-.article-content :deep(.mermaid-block .codeblock__header) {
-  padding: 6px 12px;
-  border-bottom: 1px solid rgba(65, 103, 94, 0.06);
-  background: transparent;
-}
-
-/* 三颗终端圆点对图没有意义，去掉 */
-.article-content :deep(.mermaid-block .codeblock__header::before) {
-  display: none;
-}
-
-.article-content :deep(.mermaid-block .codeblock__lang) {
-  color: #93a69d;
-  font-size: 0.66rem;
-  letter-spacing: 0.14em;
-}
-
-.article-content :deep(.mermaid-block .codeblock__btn) {
-  border-color: transparent;
-  background: transparent;
-  color: #7f938a;
-}
-
-.article-content :deep(.mermaid-block .codeblock__btn:hover) {
-  border-color: rgba(117, 171, 151, 0.24);
-  background: rgba(255, 255, 255, 0.72);
-  color: #3e5b52;
-}
-
+/* 外框、头部、按钮全部沿用 .codeblock 的主题，只有内容区换成图 */
 .article-content :deep(.mermaid-block__body) {
   padding: 0;
 }
@@ -568,8 +534,9 @@
 }
 
 .article-content :deep(.mermaid-block__diagram-wrap) {
-  padding: 22px 18px;
-  background: #fffdfa;
+  /* 与代码正文同一套内边距和底色，图与代码看起来是一类东西 */
+  padding: 16px 18px;
+  background: var(--md-code-bg);
   /* 宽图横向滚动：细、低对比的滚动条，避免抢视线 */
   scrollbar-width: thin;
   scrollbar-color: rgba(72, 104, 92, 0.28) transparent;
@@ -586,7 +553,7 @@
 
 .article-content :deep(.mermaid-block__source) {
   padding: 0;
-  background: rgba(255, 253, 249, 0.92);
+  background: var(--md-code-bg);
 }
 
 .article-content :deep(.mermaid-block__source pre) {
@@ -598,6 +565,11 @@
   box-shadow: none;
 }
 
+/* 放进引用块时，引用块本身已有一层框，内层代码块/图表块收一收上下留白 */
+.article-content :deep(blockquote .codeblock) {
+  margin: 12px 0;
+}
+
 /* 图表容器占满可用宽度，pele 以此测量版面并做响应式适配 */
 .article-content :deep(.mermaid-block__diagram) {
   width: 100%;
@@ -605,7 +577,7 @@
   /* pele（Obsidian 1.15 同款渲染引擎）的主题变量，对齐站点纸色配色 */
   --font-mermaid: '仓耳今楷01', 'CangErJinKai01', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei',
     sans-serif;
-  --pele-bg: #fffdfa;
+  --pele-bg: #fbfcfb;
   --pele-fg: #333333;
   --pele-muted: #6b6b6b;
   --pele-line: #8a8a8a;
