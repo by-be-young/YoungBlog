@@ -1127,6 +1127,48 @@
   margin-bottom: 4px;
 }
 
+/* 题目来源：题干上方的轻量徽标，色系与题型标签一致 */
+.article-content :deep(.md-question-source) {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  max-width: 100%;
+  margin: 2px 0 7px;
+  padding: 3px 10px 3px 8px;
+  border: 1px solid rgba(96, 140, 160, 0.16);
+  border-radius: 8px;
+  background: linear-gradient(100deg, rgba(147, 193, 211, 0.16), rgba(147, 193, 211, 0.03));
+  box-shadow: inset 2px 0 0 rgba(96, 140, 160, 0.34);
+  color: #55727f;
+  font-family: '仓耳今楷01', 'CangErJinKai01', 'Segoe UI', sans-serif;
+  font-size: 0.75rem;
+  line-height: 1.7;
+}
+
+.article-content :deep(.md-question-source-label) {
+  flex: none;
+  color: #3f7288;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.article-content :deep(.md-question-source-label)::after {
+  content: '';
+  display: inline-block;
+  width: 1px;
+  height: 10px;
+  margin: 0 7px;
+  background: rgba(63, 114, 136, 0.24);
+  vertical-align: -1px;
+}
+
+.article-content :deep(.md-question-source-text) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
 .article-content :deep(.md-question::before) {
   content: '';
   display: block;
@@ -2009,6 +2051,12 @@
     padding: 10px 12px;
     font-size: 1rem;
     line-height: 1.8;
+  }
+
+  .article-content :deep(.md-question-source) {
+    margin-bottom: 6px;
+    padding: 2px 8px 2px 7px;
+    font-size: 0.72rem;
   }
 
   .article-content :deep(.md-option) {

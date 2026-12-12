@@ -333,6 +333,36 @@ export function useMarkdown() {
             return out.replace(/@@CODE_(\d+)@@/g, (_, num) => codeBlocks[parseInt(num, 10)] || '')
         }
 
+        // ---- 题目来源：抽出 [question] 开头紧跟的括号内容 ----
+        function escapeHtmlText(text) {
+            return String(text).replace(/[&<>"']/g, ch => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[ch]))
+        }
+
+        function splitQuestionSource(rawText) {
+            const text = String(rawText || '')
+            // 全角 / 半角括号均可，允许括号与题干之间有空白
+            const matched = text.match(/^\s*[（(]\s*([^（）()]*?)\s*[）)]\s*/)
+            if (!matched) return { source: '', question: text }
+            const source = matched[1].trim()
+            // 空括号（如填空题的「（ ）」）不算来源，原样留在题干里
+            if (!source) return { source: '', question: text }
+            return { source, question: text.slice(matched[0].length) }
+        }
+
+        function buildQuestionSourceHtml(source) {
+            if (!source) return ''
+            return '<span class="md-question-source">'
+                + '<span class="md-question-source-label" data-i18n="source_label">来源</span>'
+                + `<span class="md-question-source-text">${escapeHtmlText(source)}</span>`
+                + '</span>'
+        }
+
         // ---- 构建选项 HTML ----
         function buildOptionsHtml(optionsText) {
             if (!optionsText) return '<div class="md-options"></div>'
@@ -387,10 +417,11 @@ export function useMarkdown() {
         function processInnerForQuestionsAndOptions(innerText) {
             if (!innerText) return ''
             let step = innerText.replace(/\[question\]([\s\S]*?)\[\\question\]/g, (_, qinner) => {
-                const innerProtected = extractMathFrom(qinner)
+                const { source, question } = splitQuestionSource(qinner)
+                const innerProtected = extractMathFrom(question)
                 const innerHtml = marked.parse(innerProtected) || innerProtected
                 const idx = questionsHtml.length
-                questionsHtml.push(innerHtml)
+                questionsHtml.push(buildQuestionSourceHtml(source) + innerHtml)
                 return `@@QUESTION_${idx}@@`
             })
 
