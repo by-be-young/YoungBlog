@@ -887,71 +887,209 @@ body.image-viewer-open {
     position: fixed;
     inset: 0;
     z-index: 10001;
-    background: rgba(0, 0, 0, 0.85);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: clamp(10px, 2.4vw, 28px);
+    background: rgba(18, 27, 23, 0.72);
+    backdrop-filter: blur(10px) saturate(115%);
+    -webkit-backdrop-filter: blur(10px) saturate(115%);
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
-    transition: opacity 0.28s ease;
+    transition: opacity 0.26s ease, visibility 0s linear 0.26s;
 }
 
 .mermaid-viewer-overlay.is-open {
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
+    transition: opacity 0.26s ease;
 }
 
+/* 纸面舞台：图表始终放在浅色画布上，避免深色遮罩上黑底黑字 */
 .mermaid-viewer-stage {
     position: relative;
-    width: 90%;
-    height: 90%;
-    display: flex;
-    padding: 20px;
-    overflow: auto;
+    width: min(1280px, 100%);
+    height: 100%;
+    overflow: hidden;
+    border-radius: 18px;
+    background:
+        radial-gradient(120% 90% at 50% 0%, #ffffff 0%, #fbfcfb 52%, #f4f7f3 100%);
+    box-shadow:
+        0 36px 90px rgba(6, 14, 10, 0.46),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    transform: translateY(10px) scale(0.985);
+    transition: transform 0.3s cubic-bezier(0.22, 0.9, 0.3, 1);
 }
 
-.mermaid-viewer-toolbar {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    z-index: 10;
+.mermaid-viewer-overlay.is-open .mermaid-viewer-stage {
+    transform: translateY(0) scale(1);
 }
 
-.mermaid-viewer-close {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.1);
-    color: #fff;
-    font-size: 1.6rem;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.18s ease;
-}
-
-.mermaid-viewer-close:hover {
-    background: rgba(255, 80, 80, 0.5);
+.mermaid-viewer-stage.is-dragging {
+    cursor: grabbing;
 }
 
 .mermaid-viewer-content {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    /* 用 auto 外边距居中：内容比舞台大时仍可滚动到左上角 */
-    margin: auto;
-    max-width: none;
-    max-height: none;
+    position: absolute;
+    left: 50%;
+    /* 略高于几何中心，给底部工具条让出呼吸空间 */
+    top: calc(50% - 18px);
+    transform: translate(-50%, -50%);
+    transform-origin: center center;
+    will-change: transform;
 }
 
 .mermaid-viewer-content svg {
     display: block;
+    max-width: none;
+    max-height: none;
+}
+
+/* 底部悬浮工具条 */
+.mermaid-viewer-toolbar {
+    position: absolute;
+    left: 50%;
+    bottom: 22px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 5px;
+    border-radius: 999px;
+    border: 1px solid rgba(72, 104, 92, 0.14);
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 12px 32px rgba(31, 52, 43, 0.16);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transform: translateX(-50%);
+}
+
+.mermaid-viewer-tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #4a615a;
+    font-size: 0.86rem;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease;
+}
+
+.mermaid-viewer-tool:hover {
+    background: rgba(47, 95, 76, 0.1);
+    color: #2f5f4c;
+}
+
+.mermaid-viewer-symbol {
+    font-size: 1.2rem;
+    font-weight: 500;
+    line-height: 1;
+    transform: translateY(-1px);
+}
+
+.mermaid-viewer-tool:focus-visible {
+    outline: 2px solid rgba(47, 95, 76, 0.45);
+    outline-offset: 1px;
+}
+
+.mermaid-viewer-zoom-label {
+    min-width: 48px;
+    text-align: center;
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.mermaid-viewer-toolbar-divider {
+    width: 1px;
+    height: 18px;
+    margin: 0 3px;
+    background: rgba(72, 104, 92, 0.16);
+}
+
+.mermaid-viewer-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 5;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid rgba(72, 104, 92, 0.16);
+    background: rgba(255, 255, 255, 0.9);
+    color: #4a615a;
+    font-size: 1rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 10px 24px rgba(31, 52, 43, 0.14);
+    transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+
+.mermaid-viewer-close:hover {
+    background: #fbeceb;
+    color: #c0392b;
+    transform: scale(1.06);
+}
+
+.mermaid-viewer-hint {
+    position: absolute;
+    left: 22px;
+    bottom: 26px;
+    z-index: 3;
+    margin: 0;
+    color: rgba(51, 70, 62, 0.45);
+    font-size: 0.76rem;
+    letter-spacing: 0.02em;
+    pointer-events: none;
 }
 
 body.mermaid-viewer-open {
     overflow: hidden;
+}
+
+@media (max-width: 600px) {
+    .mermaid-viewer-overlay {
+        padding: 0;
+    }
+
+    .mermaid-viewer-stage {
+        border-radius: 0;
+    }
+
+    .mermaid-viewer-toolbar {
+        bottom: 16px;
+    }
+
+    .mermaid-viewer-tool-label,
+    .mermaid-viewer-hint {
+        display: none;
+    }
+
+    .mermaid-viewer-close {
+        top: 12px;
+        right: 12px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .mermaid-viewer-overlay,
+    .mermaid-viewer-stage {
+        transition: none;
+    }
 }

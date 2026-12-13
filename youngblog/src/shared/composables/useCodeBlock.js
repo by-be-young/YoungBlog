@@ -338,6 +338,11 @@ export function useCodeBlock() {
 
         // ---- 全屏按钮 ----
         btnFullscreen.addEventListener('click', () => openFullscreen(diagram))
+
+        // 图表本体：与 zoom-in 光标一致，点击 SVG 也进入全屏
+        diagram.addEventListener('click', (e) => {
+            if (e.target.closest('svg')) openFullscreen(diagram)
+        })
     }
 
     function enhance(rootEl) {
