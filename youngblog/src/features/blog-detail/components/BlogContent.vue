@@ -59,7 +59,7 @@ const { render: renderMermaid } = useMermaid()
 const { init: initImageViewer } = useImageViewer()
 const { bindAll: bindAnswers } = useAnswer()
 const { enhance: enhanceChecklist } = useChecklist()
-const { annotateTaskLabels, markWideMath } = useMarkdown()
+const { annotateTaskLabels, markTaskUpgradeHrs, markWideMath } = useMarkdown()
 
 let enhanceToken = 0
 let wideMathTimer = null
@@ -100,6 +100,7 @@ async function runEnhancements() {
 
   const token = ++enhanceToken
 
+  safeStep('markTaskUpgradeHrs', () => markTaskUpgradeHrs(root))
   safeStep('applyI18n', () => translateI18n(root))
   safeStep('enhanceCodeBlocks', () => enhanceCodeBlocks(root))
   await safeAsyncStep('renderMermaid', () => renderMermaid(root))

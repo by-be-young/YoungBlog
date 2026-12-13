@@ -293,6 +293,25 @@
   transform: translate(-50%, -50%);
 }
 
+/* 例题升级线：由 annotateTaskLabels 标记，只收紧紧邻题组的分割线。
+   单条时保留上方与正文的呼吸感，贴近下方题组；连续两条时两线之间再收紧。 */
+.article-content :deep(hr.md-task-upgrade-hr) {
+  margin: 1.1em auto 0.2em;
+}
+
+.article-content :deep(hr.md-task-upgrade-hr + hr.md-task-upgrade-hr) {
+  margin-top: 0.2em;
+}
+
+/* 两条线贴得很近时只保留第一枚菱形，避免两个装饰叠成一个亮点。 */
+.article-content :deep(hr.md-task-upgrade-hr + hr.md-task-upgrade-hr::before) {
+  display: none;
+}
+
+.article-content :deep(hr.md-task-upgrade-hr + .md-task) {
+  margin-top: 12px;
+}
+
 /* ==================== 代码 ==================== */
 
 .article-content :deep(pre) {

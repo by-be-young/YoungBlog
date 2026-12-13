@@ -657,8 +657,26 @@ export function useMarkdown() {
     }
 
     // ==================== 任务标签标注 ====================
+    // 给「后面（可隔连续分割线）紧接题组」的线加升级样式；
+    // 提前调用可以让紧凑间距在 Mermaid 等异步增强之前生效，避免布局闪动。
+    function markTaskUpgradeHrs(rootEl) {
+        if (!rootEl) return
+        const children = Array.from(rootEl.children)
+        children.forEach((el, index) => {
+            if (el?.tagName?.toLowerCase() !== 'hr') return
+            let nextIndex = index + 1
+            while (nextIndex < children.length && children[nextIndex]?.tagName?.toLowerCase() === 'hr') {
+                nextIndex += 1
+            }
+            if (children[nextIndex]?.classList?.contains('md-task')) {
+                el.classList.add('md-task-upgrade-hr')
+            }
+        })
+    }
+
     function annotateTaskLabels(rootEl) {
         if (!rootEl) return
+        markTaskUpgradeHrs(rootEl)
         const children = Array.from(rootEl.children)
         if (!children.length) return
         let h1Index = 0, h2Index = 0, h3Index = 0
@@ -876,6 +894,7 @@ export function useMarkdown() {
         renderMermaid,          // 暴露供外部调用
         bindAnswers,            // 暴露供外部调用
         initImageViewer,        // 暴露供外部调用
+        markTaskUpgradeHrs,
         annotateTaskLabels,
         markWideMath,
         applyRandomMacaronListMarkerColors,
