@@ -688,6 +688,62 @@ try {
     await session.screenshot('e2e-desktop-toc.png')
     assertNoExceptions(session, '沉浸')
   })
+
+  await test('桌面：跨章节滚动和中途反向时高亮框逐帧贴住活动行', async () => {
+    // 展开动画会改变行坐标，必须关闭 reduced-motion 才能覆盖这条路径。
+    await session.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+    })
+    // 前面的移动端用例切过设备模拟，页面可能退到后台，程序化滚动会被忽略。
+    await session.send('Page.bringToFront').catch(() => {})
+    await session.load(article('1311744054'), DESKTOP)
+    await sleep(800)
+
+    // 第三、四章来回切换，中途反向滚动。只检查动画结束后的坐标会漏掉帧间错位。
+    const info = await session.eval(`(async () => {
+      const sections = document.querySelectorAll('.toc-section')
+      const frame = () => new Promise(requestAnimationFrame)
+      let movingFrames = 0
+      let maxError = 0
+      for (const [index, duration] of [[2, 350], [3, 90], [2, 90], [3, 400]]) {
+        const section = sections[index]
+        const child = section.querySelector('.toc-node')
+        const heading = document.getElementById(child.dataset.nodeId)
+        window.scrollBy({ top: heading.getBoundingClientRect().top - 45, behavior: 'instant' })
+
+        const start = performance.now()
+        while (!child.classList.contains('is-active')) {
+          if (performance.now() - start > 2000) throw Error('未切换到 ' + heading.id)
+          await frame()
+        }
+
+        const link = child.querySelector('.toc-link--child')
+        const branch = section.querySelector('.toc-children')
+        const until = performance.now() + duration
+        do {
+          const pills = document.querySelectorAll('.toc-h2-active-indicator')
+          if (pills.length !== 1 || getComputedStyle(pills[0]).opacity !== '1') {
+            throw Error('活动行应有且仅有一个可见的高亮框')
+          }
+          const pill = pills[0].getBoundingClientRect()
+          const row = link.getBoundingClientRect()
+          maxError = Math.max(maxError, Math.abs(pill.top - row.top + 4),
+            Math.abs(pill.bottom - row.bottom - 4))
+          if (branch.getAnimations().length) movingFrames++
+          await frame()
+        } while (performance.now() < until)
+
+        const open = document.querySelectorAll('.toc-children.is-open')
+        if (open.length !== 1 || open[0] !== branch) throw Error('展开章节错误')
+      }
+      return { movingFrames, maxError }
+    })()`)
+
+    assert.ok(info.movingFrames > 0, '未覆盖目录展开动画')
+    assert.ok(info.maxError <= 0.5, `高亮框最大错位：${info.maxError}px`)
+    await session.screenshot('e2e-desktop-toc-indicator.png')
+    assertNoExceptions(session, '指示条')
+  })
 } finally {
   await session.send('Page.captureScreenshot', { format: 'png' }).catch(() => {})
   server.close()

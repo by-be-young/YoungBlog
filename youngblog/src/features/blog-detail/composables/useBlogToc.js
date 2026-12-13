@@ -17,7 +17,7 @@
  * 约定：
  * - 标题坐标只在内容尺寸真正变化时重算，滚动过程中不再逐个测量标题；
  * - 程序化滚动用「目标 + 看门狗」解锁，用户一操作立即恢复手动同步；
- * - 目录列表自身滚动时重新计算指示器，指示器不会脱离当前行；
+ * - 目录标记随标题行布局，脚本只在需要时将目标行滚入可视区；
  * - 展开状态只跟随当前根章节，手动折叠仅对当前章节生效。
  */
 import { nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
@@ -92,8 +92,6 @@ export function useBlogToc(options) {
 
   const listWrapRef = ref(null)
   const tocListRef = ref(null)
-  const indicatorRef = ref(null)
-  const bugRef = ref(null)
 
   /** @type {{ tree: object[], flat: object[], byId: Map<string, object>, skipped: number }} */
   let model = emptyModel()
@@ -113,7 +111,7 @@ export function useBlogToc(options) {
   let manualClosedRootId = ''
   let lastListInteraction = 0
 
-  /** @type {{ nodeId: string, targetTop: number, arrived: boolean, startedAt: number, lastY: number, lastMoveAt: number } | null} */
+  /** @type {{ nodeId: string, targetTop: number, instant: boolean, arrived: boolean, startedAt: number, lastY: number, lastMoveAt: number } | null} */
   let pin = null
 
   /** @type {Array<{ route: string, top: number, nodeId: string }>} */
@@ -123,13 +121,12 @@ export function useBlogToc(options) {
   let buildSeq = 0
   let syncRaf = 0
   let measureRaf = 0
-  let overlayRaf = 0
-  let overlayQueued = false
-  let pendingReveal = null
+  let revealRaf = 0
   let pinTimer = null
   let resizeTimer = null
   let resizeObserver = null
   let bodyObserver = null
+  let listWrapEl = null
 
   /* ==================== DOM 定位 ==================== */
 
@@ -230,24 +227,17 @@ export function useBlogToc(options) {
 
     const target = path.leafId || path.childId || path.rootId
     if (target && now() - lastListInteraction > LIST_INTERACT_GRACE) {
-      queueOverlaySync({ id: target, mode: 'nearest' })
-    } else {
-      queueOverlaySync()
+      queueReveal(target)
     }
   }
 
-  /* ==================== 目录指示器 ==================== */
+  /* ==================== 目录滚动 ==================== */
 
-  function hidePieces() {
-    if (indicatorRef.value) indicatorRef.value.style.opacity = '0'
-    if (bugRef.value) bugRef.value.style.opacity = '0'
-  }
-
-  function rowElement(nodeId, selector = '.toc-link') {
+  function rowElement(nodeId) {
     const list = tocListRef.value
     if (!list || !nodeId) return null
     return list.querySelector(
-      `li[data-node-id="${cssEscape(nodeId)}"] ${selector}`,
+      `li[data-node-id="${cssEscape(nodeId)}"] .toc-link`,
     )
   }
 
@@ -259,99 +249,13 @@ export function useBlogToc(options) {
     )
   }
 
-  function positionOverlays() {
-    const wrap = listWrapRef.value
-    const indicator = indicatorRef.value
-    const bug = bugRef.value
-    if (!wrap) {
-      hidePieces()
-      return
-    }
-
-    const wrapRect = wrap.getBoundingClientRect()
-    if (!wrapRect.width || !wrapRect.height) {
-      hidePieces()
-      return
-    }
-
-    const childNode = activeChildId.value
-      ? model.byId.get(activeChildId.value)
-      : null
-    const leafNode = activeLeafId.value
-      ? model.byId.get(activeLeafId.value)
-      : null
-    const branchVisible = Boolean(
-      childNode && openRootId.value === activeRootId.value,
-    )
-
-    if (indicator) {
-      const anchor =
-        childNode && branchVisible ? rowElement(childNode.id) : null
-      const rect = anchor?.getBoundingClientRect()
-      if (rect?.height) {
-        const left = Math.round(rect.left - wrapRect.left - 10)
-        const top = Math.round(rect.top - wrapRect.top + wrap.scrollTop - 4)
-        const width = Math.max(0, Math.round(wrapRect.width - left - 6))
-        const height = Math.round(rect.height + 8)
-        Object.assign(indicator.style, {
-          left: `${left}px`,
-          top: `${top}px`,
-          width: `${width}px`,
-          height: `${height}px`,
-          opacity: '1',
-        })
-      } else {
-        indicator.style.opacity = '0'
-      }
-    }
-
-    if (bug) {
-      const anchor = leafNode && branchVisible ? rowElement(leafNode.id) : null
-      const rect = anchor?.getBoundingClientRect()
-      if (rect?.height) {
-        Object.assign(bug.style, {
-          left: `${Math.max(0, Math.round(rect.left - wrapRect.left - 20))}px`,
-          top: `${Math.round(
-            rect.top - wrapRect.top + wrap.scrollTop + (rect.height - 18) / 2,
-          )}px`,
-          opacity: '1',
-        })
-      } else {
-        bug.style.opacity = '0'
-      }
-    }
-  }
-
-  /**
-   * 目录列表滚动时必须重算指示器，否则行动了、绿条和小虫还停在旧坐标。
-   */
-  function requestOverlaySync() {
-    if (!mounted || overlayRaf) return
-    overlayRaf = requestAnimationFrame(() => {
-      overlayRaf = 0
-      positionOverlays()
-
-      const reveal = pendingReveal
-      pendingReveal = null
-      if (!reveal) return
-
-      const id =
-        reveal.id || activeLeafId.value || activeChildId.value || activeRootId.value
-      if (id) scrollRowIntoView(id, reveal.mode)
-    })
-  }
-
-  /**
-   * 等 DOM 更新完再量目录，避免叶子节点刚插入时 rect 为 0。
-   */
-  function queueOverlaySync(reveal = null) {
-    if (!mounted) return
-    if (reveal) pendingReveal = reveal
-    if (overlayQueued) return
-    overlayQueued = true
-    nextTick(() => {
-      overlayQueued = false
-      requestOverlaySync()
+  // 下一帧再读取 Vue 更新后的行，同一帧只保留最后一次定位请求。
+  function queueReveal(id, mode = 'nearest') {
+    if (!mounted || !id) return
+    if (revealRaf) cancelAnimationFrame(revealRaf)
+    revealRaf = requestAnimationFrame(() => {
+      revealRaf = 0
+      scrollRowIntoView(id, mode)
     })
   }
 
@@ -363,7 +267,7 @@ export function useBlogToc(options) {
     if (!wrap || !nodeId || wrap.clientHeight <= 0) return
 
     const row = rowElement(nodeId)
-    if (!row) return
+    if (!row || row.closest('.toc-children[inert]')) return
 
     const wrapRect = wrap.getBoundingClientRect()
     const rowRect = row.getBoundingClientRect()
@@ -542,6 +446,17 @@ export function useBlogToc(options) {
     )
     measureGeometry()
     measureShortArticle()
+
+    // 深链首次定位后，字体或图表加载仍会推移正文。只在视口仍停在原落点时校正，
+    // 用户滚动、按键或拖动滚动条后不再追踪。
+    if (pin?.instant && Math.abs(readScrollY() - pin.targetTop) <= 2) {
+      const target = measurements.find(({ node }) => node.id === pin.nodeId)
+      if (!target) return
+      const top = headingScrollTop(target.top, maxScrollY)
+      if (Math.abs(top - pin.targetTop) <= 2) return
+      pin.targetTop = top
+      window.scrollTo({ top, behavior: 'instant' })
+    }
   }
 
   function scheduleMeasure() {
@@ -550,7 +465,6 @@ export function useBlogToc(options) {
       measureRaf = 0
       measure()
       sync()
-      requestOverlaySync()
     })
   }
 
@@ -625,11 +539,17 @@ export function useBlogToc(options) {
     }, PIN_IDLE_MS)
   }
 
-  function startPin(node, targetTop) {
+  function headingScrollTop(headingTop, maxTop) {
+    const top = Math.round(headingTop - navHeight - SCROLL_TOP_OFFSET)
+    return Math.min(maxTop, Math.max(0, top))
+  }
+
+  function startPin(node, targetTop, instant) {
     clearPin()
     pin = {
       nodeId: node.id,
       targetTop,
+      instant,
       arrived: false,
       startedAt: now(),
       lastY: readScrollY(),
@@ -718,16 +638,14 @@ export function useBlogToc(options) {
     if (openRootId.value === node.id) {
       openRootId.value = ''
       manualClosedRootId = node.id
-      queueOverlaySync()
       return
     }
 
     openRootId.value = node.id
     manualClosedRootId = ''
     nextTick(() => {
-      requestOverlaySync()
       whenBranchSettled(node.id, () => {
-        queueOverlaySync({ id: node.id, mode: 'nearest' })
+        if (openRootId.value === node.id) queueReveal(node.id)
       })
     })
   }
@@ -744,18 +662,7 @@ export function useBlogToc(options) {
       0,
       document.documentElement.scrollHeight - window.innerHeight,
     )
-    const targetTop = Math.min(
-      maxTop,
-      Math.max(
-        0,
-        Math.round(
-          readScrollY() +
-            el.getBoundingClientRect().top -
-            navHeight -
-            SCROLL_TOP_OFFSET,
-        ),
-      ),
-    )
+    const targetTop = headingScrollTop(readScrollY() + el.getBoundingClientRect().top, maxTop)
 
     const rootId = node.path?.[0] || ''
     const rootNode = rootId ? model.byId.get(rootId) : null
@@ -773,7 +680,7 @@ export function useBlogToc(options) {
     manualClosedRootId = ''
 
     setActiveNode(node)
-    startPin(node, targetTop)
+    startPin(node, targetTop, instant)
 
     window.scrollTo({
       top: targetTop,
@@ -782,13 +689,12 @@ export function useBlogToc(options) {
 
     if (branchWillOpen) {
       nextTick(() => {
-        requestOverlaySync()
         whenBranchSettled(rootId, () => {
-          queueOverlaySync({ id: node.id, mode: 'center' })
+          if (activeNodeId.value === node.id) queueReveal(node.id, 'center')
         })
       })
     } else {
-      queueOverlaySync({ id: node.id, mode: 'center' })
+      queueReveal(node.id, 'center')
     }
   }
 
@@ -798,7 +704,7 @@ export function useBlogToc(options) {
     sync()
     const target =
       activeLeafId.value || activeChildId.value || activeRootId.value
-    queueOverlaySync(target ? { id: target, mode: 'nearest' } : null)
+    queueReveal(target)
   }
 
   function findNode(id) {
@@ -848,10 +754,6 @@ export function useBlogToc(options) {
     if (root && root.contains(target)) scheduleMeasure()
   }
 
-  function onListScroll() {
-    requestOverlaySync()
-  }
-
   function onListInteract() {
     lastListInteraction = now()
   }
@@ -859,19 +761,20 @@ export function useBlogToc(options) {
   function bindListListeners() {
     const wrap = listWrapRef.value
     if (!wrap) return
-    wrap.addEventListener('scroll', onListScroll, { passive: true })
+    listWrapEl = wrap
     wrap.addEventListener('pointerdown', onListInteract, { passive: true })
     wrap.addEventListener('wheel', onListInteract, { passive: true })
     wrap.addEventListener('touchstart', onListInteract, { passive: true })
   }
 
   function unbindListListeners() {
-    const wrap = listWrapRef.value
-    if (!wrap) return
-    wrap.removeEventListener('scroll', onListScroll)
-    wrap.removeEventListener('pointerdown', onListInteract)
-    wrap.removeEventListener('wheel', onListInteract)
-    wrap.removeEventListener('touchstart', onListInteract)
+    const wrap = listWrapEl || listWrapRef.value
+    if (wrap) {
+      wrap.removeEventListener('pointerdown', onListInteract)
+      wrap.removeEventListener('wheel', onListInteract)
+      wrap.removeEventListener('touchstart', onListInteract)
+    }
+    listWrapEl = null
   }
 
   /* ==================== 模型与生命周期 ==================== */
@@ -928,9 +831,9 @@ export function useBlogToc(options) {
       clearTimeout(pinTimer)
       pinTimer = null
     }
-    pendingReveal = null
+    if (revealRaf) cancelAnimationFrame(revealRaf)
+    revealRaf = 0
     clearContentHighlight()
-    hidePieces()
   }
 
   function rebuild() {
@@ -942,7 +845,6 @@ export function useBlogToc(options) {
       observeContent()
       measure()
       sync()
-      queueOverlaySync()
     })
   }
 
@@ -957,7 +859,6 @@ export function useBlogToc(options) {
   watch(isCompact, () => {
     if (!mounted) return
     measureShortArticle()
-    requestOverlaySync()
   })
 
   onMounted(() => {
@@ -988,7 +889,6 @@ export function useBlogToc(options) {
       observeContent()
       measure()
       sync()
-      queueOverlaySync()
     })
   })
 
@@ -1017,12 +917,11 @@ export function useBlogToc(options) {
 
     if (syncRaf) cancelAnimationFrame(syncRaf)
     if (measureRaf) cancelAnimationFrame(measureRaf)
-    if (overlayRaf) cancelAnimationFrame(overlayRaf)
+    if (revealRaf) cancelAnimationFrame(revealRaf)
     syncRaf = 0
     measureRaf = 0
-    overlayRaf = 0
+    revealRaf = 0
 
-    pendingReveal = null
     clearContentHighlight()
   })
 
@@ -1039,8 +938,6 @@ export function useBlogToc(options) {
     canGoBack,
     listWrapRef,
     tocListRef,
-    indicatorRef,
-    bugRef,
     toggleRoot,
     scrollToNode,
     goBack,

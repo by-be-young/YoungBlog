@@ -42,11 +42,6 @@
         </div>
 
         <div ref="listWrapRef" class="toc-list-wrap">
-          <div ref="indicatorRef" class="toc-h2-active-indicator"></div>
-          <div ref="bugRef" class="toc-bug" :class="{ idle: !activeLeafId }">
-            <img :src="resolveUrl('/assets/images/task/correct.png')" alt="" />
-          </div>
-
           <p v-if="showEmpty" class="toc-empty">{{ i18n.get('toc_empty') }}</p>
 
           <ul v-else ref="tocListRef" class="toc-list">
@@ -101,16 +96,23 @@
                     }"
                     :data-node-id="child.id"
                   >
-                    <a
-                      :href="sectionHref(child)"
-                      class="toc-link toc-link--child"
-                      :class="{ 'has-star-marker': child.star }"
-                      :aria-current="activeNodeId === child.id ? 'location' : undefined"
-                      @click="selectNode($event, child)"
-                    >
-                      <span class="toc-item-label">{{ child.text }}</span>
-                      <span v-if="child.star" class="toc-star-marker" aria-hidden="true">★</span>
-                    </a>
+                    <div class="toc-child-row">
+                      <span
+                        v-if="activeChildId === child.id && openRootId === root.id"
+                        class="toc-h2-active-indicator"
+                        aria-hidden="true"
+                      ></span>
+                      <a
+                        :href="sectionHref(child)"
+                        class="toc-link toc-link--child"
+                        :class="{ 'has-star-marker': child.star }"
+                        :aria-current="activeNodeId === child.id ? 'location' : undefined"
+                        @click="selectNode($event, child)"
+                      >
+                        <span class="toc-item-label">{{ child.text }}</span>
+                        <span v-if="child.star" class="toc-star-marker" aria-hidden="true">★</span>
+                      </a>
+                    </div>
 
                     <div
                       v-if="activeChildId === child.id && child.children.length"
@@ -131,6 +133,12 @@
                             :aria-current="activeNodeId === leaf.id ? 'location' : undefined"
                             @click="selectNode($event, leaf)"
                           >
+                            <img
+                              v-if="activeLeafId === leaf.id && openRootId === root.id"
+                              class="toc-bug"
+                              :src="resolveUrl('/assets/images/task/correct.png')"
+                              alt=""
+                            />
                             <span class="toc-item-label">{{ leaf.text }}</span>
                             <span
                               v-if="leaf.star"
@@ -229,8 +237,6 @@ const {
   canGoBack,
   listWrapRef,
   tocListRef,
-  indicatorRef,
-  bugRef,
   toggleRoot,
   scrollToNode,
   goBack,
@@ -759,6 +765,7 @@ onUnmounted(() => {
 }
 
 .toc-leaf-box {
+  padding-top: 7px;
   overflow: hidden;
 }
 
@@ -767,8 +774,16 @@ onUnmounted(() => {
 }
 
 /* ==================== 二级节点 ==================== */
-.toc-node {
+/* 为首行高亮留出上边距，避免被展开容器的 overflow: hidden 裁掉。 */
+.toc-node:first-child {
+  padding-top: 4px;
+}
+
+.toc-child-row {
+  display: flex;
   position: relative;
+  padding-right: 16px;
+  overflow-wrap: anywhere;
 }
 
 .toc-node .toc-link {
@@ -858,64 +873,23 @@ onUnmounted(() => {
   text-shadow: 0 0 8px rgba(201, 163, 90, 0.18);
 }
 
-/* ==================== 二级活动指示器 ==================== */
+/* 标记和标题共用定位容器，展开、换行和滚动时由浏览器同步布局。 */
 .toc-h2-active-indicator {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: 0;
-  height: 0;
-  z-index: 0;
+  inset: -4px 6px -4px 2px;
   background: rgba(145, 200, 176, 0.34);
   border-radius: 10px;
   pointer-events: none;
-  opacity: 0;
-  transform: translateY(0);
-  transition:
-    transform 0.18s ease,
-    left 0.18s ease,
-    width 0.18s ease,
-    height 0.18s ease,
-    opacity 0.16s ease;
 }
 
-/* ==================== 三级小虫 ==================== */
 .toc-bug {
   position: absolute;
-  left: 0;
-  top: 0;
+  left: -20px;
+  top: 50%;
+  transform: translateY(-50%);
   width: 18px;
   height: 18px;
-  z-index: 3;
   pointer-events: none;
-  opacity: 0;
-  transform-origin: center center;
-  transition:
-    left 0.2s cubic-bezier(0.2, 0.9, 0.2, 1),
-    top 0.2s cubic-bezier(0.2, 0.9, 0.2, 1),
-    opacity 0.16s ease,
-    transform 0.6s ease;
-}
-
-.toc-bug img {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-@keyframes toc-bug-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
-.toc-bug.idle {
-  animation: toc-bug-float 3s ease-in-out infinite;
 }
 
 /* ==================== 折叠状态 ==================== */
@@ -1106,10 +1080,6 @@ onUnmounted(() => {
   .toc-children,
   .toc-rail {
     transition: none !important;
-  }
-
-  .toc-bug.idle {
-    animation: none !important;
   }
 }
 </style>
