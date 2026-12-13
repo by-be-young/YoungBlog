@@ -663,38 +663,35 @@ export function useMarkdown() {
         if (!children.length) return
         let h1Index = 0, h2Index = 0, h3Index = 0
         const taskInfos = []
-        let separatorDepth = 0, inheritedDepth = 0
+        let depth = 0
 
         children.forEach(el => {
             if (!el?.tagName) return
             const tag = el.tagName.toLowerCase()
             if (tag === 'hr') {
-                separatorDepth = Math.min(separatorDepth + 1, 2)
+                // 同组题沿用级别，下一条分割线在当前级别上再升一级。
+                depth = Math.min(depth + 1, 2)
                 return
             }
             if (tag === 'h1') {
-                h1Index += 1; h2Index = 0; h3Index = 0; separatorDepth = 0; inheritedDepth = 0
+                h1Index += 1; h2Index = 0; h3Index = 0; depth = 0
                 return
             }
             if (tag === 'h2') {
                 if (h1Index === 0) return
-                h2Index += 1; h3Index = 0; separatorDepth = 0; inheritedDepth = 0
+                h2Index += 1; h3Index = 0; depth = 0
                 return
             }
             if (tag === 'h3') {
                 if (h1Index === 0) return
-                h3Index += 1; separatorDepth = 0; inheritedDepth = 0
+                h3Index += 1; depth = 0
                 return
             }
             if (el.classList?.contains('md-task')) {
-                const depth = Math.max(separatorDepth, inheritedDepth)
                 taskInfos.push({ element: el, fullKey: [h1Index, h2Index, h3Index].join('-'), depth })
-                separatorDepth = 0
-                inheritedDepth = depth
                 return
             }
-            separatorDepth = 0
-            inheritedDepth = 0
+            depth = 0
         })
 
         const displayKeyGroups = new Map()
@@ -799,6 +796,18 @@ export function useMarkdown() {
         })
     }
 
+    // 逐段检查可见内容，兼容多个粗体片段、换行和包在链接里的粗体。
+    function isFullyBoldParagraph(p) {
+        if (!p.textContent.trim()) return false
+        function covered(node) {
+            if (node.nodeType === Node.TEXT_NODE) return !node.textContent.trim()
+            if (node.nodeType !== Node.ELEMENT_NODE) return true
+            if (node.matches('strong, b, br')) return true
+            return node.hasChildNodes() && Array.from(node.childNodes).every(covered)
+        }
+        return covered(p)
+    }
+
     // ==================== 主渲染函数 ====================
     async function renderMarkdown(rawMarkdown, sourcePath = '') {
         if (!rawMarkdown) return ''
@@ -851,13 +860,9 @@ export function useMarkdown() {
         // 9. 列表标记颜色
         applyRandomMacaronListMarkerColors(container)
 
-        // 10. 引用块第一段特殊样式
-        container.querySelectorAll('blockquote p:first-child').forEach(p => {
-            const children = p.childNodes
-            if (children.length === 1 && children[0].nodeType === 1 && children[0].tagName === 'STRONG') {
-                p.style.textAlign = 'center'
-                p.style.textIndent = '0'
-            }
+        // 只处理引用块自己的首段，避免命中列表项中的段落。
+        container.querySelectorAll('blockquote > p:first-of-type').forEach(p => {
+            if (isFullyBoldParagraph(p)) p.classList.add('md-quote-title')
         })
 
         return container.innerHTML

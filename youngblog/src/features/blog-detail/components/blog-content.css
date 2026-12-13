@@ -795,7 +795,12 @@
   margin-bottom: 0;
 }
 
-.article-content :deep(blockquote p:first-child strong) {
+.article-content :deep(blockquote > p.md-quote-title) {
+  text-align: center;
+  text-indent: 0;
+}
+
+.article-content :deep(blockquote > p.md-quote-title strong) {
   color: #7b5c2f;
   font-weight: 700;
 }
