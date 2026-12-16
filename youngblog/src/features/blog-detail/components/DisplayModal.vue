@@ -139,6 +139,10 @@
               </div>
 
               <div class="display-actions">
+                <button class="display-reset-btn" type="button" @click="resetDefaults">
+                  <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                  <span>{{ i18n.t('display_reset') }}</span>
+                </button>
                 <button class="settings-primary-btn" type="button" @click="apply">
                   <i :class="displayIconClass" aria-hidden="true"></i>
                   <span>{{ displayButtonText }}</span>
@@ -165,9 +169,18 @@ const exerciseMode = ref(settings.exerciseMode)
 const codeMode = ref(settings.codeMode)
 const displayButtonText = ref(i18n.get('display_apply'))
 const displayIconClass = ref('fas fa-check')
+let closeTimer = null
+
+function clearCloseTimer() {
+  if (closeTimer) {
+    clearTimeout(closeTimer)
+    closeTimer = null
+  }
+}
 
 async function open() {
   isOpen.value = true
+  clearCloseTimer()
   // 同步当前设置值
   exerciseMode.value = settings.exerciseMode
   codeMode.value = settings.codeMode
@@ -180,6 +193,7 @@ async function open() {
 }
 
 function close() {
+  clearCloseTimer()
   isOpen.value = false
   document.body.classList.remove('display-modal-open')
 }
@@ -192,7 +206,25 @@ function apply() {
   displayButtonText.value = i18n.get('display_applied')
   displayIconClass.value = 'fas fa-check-circle'
 
-  setTimeout(close, 800)
+  clearCloseTimer()
+  closeTimer = setTimeout(() => {
+    closeTimer = null
+    close()
+  }, 800)
+}
+
+function resetDefaults() {
+  settings.resetDisplaySettings()
+  exerciseMode.value = settings.exerciseMode
+  codeMode.value = settings.codeMode
+  displayButtonText.value = i18n.get('display_reset_done')
+  displayIconClass.value = 'fas fa-rotate-left'
+
+  clearCloseTimer()
+  closeTimer = setTimeout(() => {
+    closeTimer = null
+    close()
+  }, 800)
 }
 
 function onKeyDown(e) {
@@ -206,6 +238,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  clearCloseTimer()
   document.removeEventListener('keydown', onKeyDown)
   document.body.classList.remove('display-modal-open')
 })
@@ -250,7 +283,36 @@ defineExpose({ open, close })
 .display-actions {
   margin-top: 1.25rem;
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.display-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--notice-line-strong);
+  background: var(--notice-paper-solid);
+  color: var(--notice-ink-soft);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.display-reset-btn:hover {
+  background: var(--notice-accent-wash);
+  border-color: var(--notice-accent-veil);
+  color: var(--notice-accent-deep);
+}
+
+.display-reset-btn:focus-visible {
+  outline: 2px solid var(--notice-accent);
+  outline-offset: 2px;
 }
 
 /* 响应式适配 */

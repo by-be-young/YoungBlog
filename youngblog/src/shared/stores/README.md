@@ -6,7 +6,7 @@ Pinia Setup Store。仅负责状态与数据获取，不做 DOM 操作。
 | --- | --- | --- |
 | `blogStore.js` | 文章索引、派生列表、按 ID / 系列查询 | 内存缓存 |
 | `i18nStore.js` | 三语词典、当前语言、`t()` | `site_language` |
-| `settingsStore.js` | 沉浸 / 宽屏、习题模式、代码块模式 | 无 |
+| `settingsStore.js` | 沉浸 / 宽屏、习题模式、代码块模式 | `yb-settings-v1` |
 | `musicStore.js` | 音频实例、曲目、播放状态、音量 | 无 |
 | `backgroundStore.js` | 背景图列表与索引 | 无 |
 | `counter.js` | 模板遗留计数器 | 无（未被页面使用） |

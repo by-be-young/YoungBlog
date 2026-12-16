@@ -246,6 +246,8 @@ const translations = {
         display_code_peek: '半展开',
         display_apply: '应用',
         display_applied: '已应用',
+        display_reset: '恢复默认',
+        display_reset_done: '已恢复默认',
         // 浮窗控制栏
         back_to_top: '回到顶部',
         settings: '设置',
@@ -490,6 +492,8 @@ const translations = {
         display_code_peek: 'Half',
         display_apply: 'Apply',
         display_applied: 'Applied',
+        display_reset: 'Reset to Defaults',
+        display_reset_done: 'Defaults Restored',
         // Floating controls
         back_to_top: 'Back to Top',
         settings: 'Settings',
@@ -734,6 +738,8 @@ const translations = {
         display_code_peek: '半展開',
         display_apply: '適用',
         display_applied: '適用済み',
+        display_reset: 'デフォルトに戻す',
+        display_reset_done: 'デフォルトに戻しました',
         // フローティングコントロール
         back_to_top: 'トップへ戻る',
         settings: '設定',

@@ -114,12 +114,30 @@ export function useMarkdown() {
     }
 
     // ==================== 列表标记颜色 ====================
-    function applyRandomMacaronListMarkerColors(rootEl) {
+    const MACARON_MARKER_PALETTE = ['#f59ab5', '#74c4f7', '#86dfbe', '#f7bf8a', '#b29af2', '#eea9ef', '#8fd8fb', '#f6bddc']
+
+    /** FNV-1a 32 位哈希：同一文章与序号得到同一颜色 */
+    function hashMarkerSeed(value) {
+        let hash = 2166136261
+        for (let i = 0; i < value.length; i++) {
+            hash ^= value.charCodeAt(i)
+            hash = Math.imul(hash, 16777619)
+        }
+        return hash >>> 0
+    }
+
+    /**
+     * 按文章种子与节点序号确定性地分配马卡龙列表标记色，
+     * 重开文章或重渲染时颜色保持稳定。
+     * @param {HTMLElement} rootEl - 已渲染的内容容器
+     * @param {string} seed - 文章路径等稳定标识
+     */
+    function applyListMarkerColors(rootEl, seed = '') {
         if (!rootEl) return
-        const palette = ['#f59ab5', '#74c4f7', '#86dfbe', '#f7bf8a', '#b29af2', '#eea9ef', '#8fd8fb', '#f6bddc']
-        rootEl.querySelectorAll('ul li, ol li').forEach(li => {
-            const idx = Math.floor(Math.random() * palette.length)
-            li.style.setProperty('--macaron-marker-color', palette[idx])
+        const items = rootEl.querySelectorAll('ul li, ol li')
+        items.forEach((li, index) => {
+            const hash = hashMarkerSeed(`${seed}#${index}`)
+            li.style.setProperty('--macaron-marker-color', MACARON_MARKER_PALETTE[hash % MACARON_MARKER_PALETTE.length])
         })
     }
 
@@ -875,8 +893,8 @@ export function useMarkdown() {
         // 8. 所有后处理（代码块增强、Mermaid、图片查看器、答案交互、任务标签等）
         //    由 BlogContent 在真实 DOM 上统一处理，避免事件监听在序列化中丢失
 
-        // 9. 列表标记颜色
-        applyRandomMacaronListMarkerColors(container)
+        // 9. 列表标记颜色（按文章与序号确定性分配）
+        applyListMarkerColors(container, sourcePath)
 
         // 只处理引用块自己的首段，避免命中列表项中的段落。
         container.querySelectorAll('blockquote > p:first-of-type').forEach(p => {
@@ -897,7 +915,7 @@ export function useMarkdown() {
         markTaskUpgradeHrs,
         annotateTaskLabels,
         markWideMath,
-        applyRandomMacaronListMarkerColors,
+        applyListMarkerColors,
         rewriteMarkdownAssetUrls,
         transformObsidianImageEmbeds,
         normalizeOrderedListIndentation
