@@ -16,6 +16,7 @@ npm run build
 npm run build:github
 npm run lint
 node scripts/check-docs.mjs
+npm run check:content
 ```
 
 ## 必须遵守

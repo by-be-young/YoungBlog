@@ -67,6 +67,7 @@ npm run build:github  # GitHub Pages 子路径（base=/YoungBlog/）
 | `npm run lint` | oxlint + ESLint（均带 `--fix`） |
 | `npm run format` | Prettier 格式化 `src/` |
 | `npm run check:docs` | 校验 Markdown 文档的相对链接 |
+| `npm run check:content` | 校验文章内容规则（frontmatter、标题层级、习题块、引用与图片路径） |
 
 ## 目录结构
 

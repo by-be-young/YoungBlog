@@ -33,6 +33,7 @@ npm run lint            # oxlint + eslint（带 --fix）
 npm run format          # prettier（仅 src/）
 node scripts/preview-server.mjs        # dist + 根目录静态预览
 node scripts/check-docs.mjs            # 文档链接检查
+npm run check:content                  # 文章内容规则检查
 node scripts/verify-detail-mobile.mjs --id <id>  # 移动端几何断言
 ```
 
@@ -111,7 +112,7 @@ blogs/**.md
 | 新增页面 | `docs/指南/新增页面或功能.md` |
 | 改 UI / 样式 | `docs/架构/样式与主题.md` |
 | 改 Markdown 渲染 | `docs/架构/渲染管线.md` |
-| 写 / 改文章 | `docs/指南/内容工作流.md` |
+| 写 / 改文章 | `docs/指南/内容工作流.md`、`docs/智能协作/内容写作提示词.md` |
 | 改构建 / 数据 | `docs/架构/构建管线.md`、`docs/参考/数据结构参考.md` |
 | 部署 / 404 | `docs/运维/部署指南.md` |
 | 不生效 / 报错 | `docs/运维/故障排查.md`、`docs/运维/已知行为与陷阱.md` |
@@ -135,6 +136,7 @@ blogs/**.md
 npm run lint
 npm run build
 node scripts/check-docs.mjs
+npm run check:content
 git status --short
 ```
 

@@ -15,6 +15,7 @@ Node.js 脚本，负责内容索引、构建后处理、本地预览、图片优
 | `image-info.mjs` | `node scripts/image-info.mjs <文件…>` | 解析 PNG / JPEG 文件头尺寸 | 只读，打印宽高 |
 | `verify-detail-mobile.mjs` | `node scripts/verify-detail-mobile.mjs --id <id>` | 注入探针，跑多视口几何断言 | 写临时目录与截图；失败退出码 1 |
 | `check-docs.mjs` | `npm run check:docs` | 校验 Markdown 相对链接 | 只读；失败退出码 1 |
+| `check-content.mjs` | `npm run check:content` | 校验 `blogs/**/*.md` 的内容规则（frontmatter、标题层级、习题块、引用、资源路径） | 只读；有 error 退出码 1，`--strict` 时 warning 也失败 |
 
 ## generate.js
 
@@ -48,6 +49,19 @@ node scripts/verify-detail-mobile.mjs --id 3796104188 --out .tmp/verify
 - 用 Chrome `--dump-dom` 读取运行时几何信息；
 - 覆盖手机 / 平板 / 桌面视口，输出截图路径。
 - 依赖本机 Chrome，路径可用 `--chrome` 覆盖。
+
+## check-content.mjs
+
+```bash
+npm run check:content                        # 全量检查
+node scripts/check-content.mjs --strict      # warning 也导致退出码 1
+node scripts/check-content.mjs --json        # 输出 JSON
+```
+
+- 扫描 `blogs/**/*.md`，跳过 `模板/`、`.obsidian/` 等目录；围栏代码块与行内代码不参与检查。
+- 规则见脚本顶部注释 C01–C08；输出 `文件:行号` 与规则号，有 error 时退出码 1。
+- 校验逻辑与 `src/shared/composables/useMarkdown.js` 对齐：习题块闭合标记、选项字母、答案字母、标题星标与 `[[#标题]]` 归一化、图片路径解析。
+- 规则调整时同步更新本文、`docs/参考/脚本参考.md` 与 `docs/智能协作/内容写作提示词.md` 第 9 节。
 
 ## 新增脚本约定
 

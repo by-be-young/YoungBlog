@@ -43,6 +43,11 @@ jobs:
       - name: Check documentation links
         run: node scripts/check-docs.mjs
 
+      # 存量文章先告警不阻断；清理完成后再改为必需
+      - name: Check content rules (non-blocking)
+        run: npm run check:content
+        continue-on-error: true
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
