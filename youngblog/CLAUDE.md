@@ -17,6 +17,7 @@ npm run build:github
 npm run lint
 node scripts/check-docs.mjs
 npm run check:content
+npm run check:i18n
 ```
 
 ## 必须遵守

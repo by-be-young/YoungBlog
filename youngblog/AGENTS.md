@@ -34,6 +34,7 @@ npm run format          # prettier（仅 src/）
 node scripts/preview-server.mjs        # dist + 根目录静态预览
 node scripts/check-docs.mjs            # 文档链接检查
 npm run check:content                  # 文章内容规则检查
+npm run check:i18n                     # 三语硬编码与词典一致性检查
 node scripts/verify-detail-mobile.mjs --id <id>  # 移动端几何断言
 ```
 
@@ -123,7 +124,7 @@ blogs/**.md
 - 字号只用 `rem` / `em`，由 `html` 的流体根字号统一缩放；不新增 `px` 字号。
 - 视图 `XxxView.vue`；组件 PascalCase；composable `useXxx.js`；store `xxxStore.js`。
 - 导入统一 `@/`；同级才用 `./`。
-- 用户可见文案必须三语（`zh/en/ja`）。
+- 用户可见文案必须三语（`zh/en/ja`），改完运行 `npm run check:i18n`；路由 `meta.titleKey` 指向三语键。
 - 组件样式 `scoped`；不新增全局选择器。
 - 组件卸载时清理定时器 / 监听器。
 - 错误要有回退，不静默吞掉（可选资源除外）。
@@ -137,6 +138,7 @@ npm run lint
 npm run build
 node scripts/check-docs.mjs
 npm run check:content
+npm run check:i18n
 git status --short
 ```
 

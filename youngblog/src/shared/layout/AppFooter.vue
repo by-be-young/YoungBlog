@@ -19,6 +19,7 @@
     <!-- 备案信息 -->
     <div class="footer-center">
       <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">
+        <!-- i18n-ignore: 法定备案号 -->
         赣ICP备2026004108号
       </a>
     </div>

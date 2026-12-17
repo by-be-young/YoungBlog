@@ -55,7 +55,7 @@ export function useMarkdown() {
             let src = target
             const hasKnownPrefix = /^(?:https?:\/\/|\/|\.{1,2}\/|assets\/|blogs\/)/i.test(src)
             const isBareFilename = src.indexOf('/') === -1
-            if (!hasKnownPrefix && isBareFilename) src = `/blogs/图片/${src}`
+            if (!hasKnownPrefix && isBareFilename) src = `/blogs/图片/${src}` // i18n-ignore: 图片资源路径约定
             return `![${alt}](${src})`
         })
     }
@@ -510,7 +510,7 @@ export function useMarkdown() {
             if (singleLetter) {
                 letter = singleLetter[1].toUpperCase()
             } else {
-                const kw = raw.match(/(?:答案|结论|Answer)[:：\s]*([A-Ga-g])/i)
+                const kw = raw.match(/(?:答案|结论|Answer)[:：\s]*([A-Ga-g])/i) // i18n-ignore: 答案标记解析规则
                 if (kw) letter = kw[1].toUpperCase()
                 else {
                     const firstLine = raw.split(/\r?\n/)[0] || ''

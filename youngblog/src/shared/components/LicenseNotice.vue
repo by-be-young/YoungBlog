@@ -1,21 +1,25 @@
 <template>
   <section class="license-notice">
     <p>
-      本博客所有文章除特别声明外，均采用
-      <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0 许可协议</a>。
-      转载请注明来源 BeYoung~
+      {{ i18n.currentTranslations.license_notice_prefix }}
+      <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">{{ i18n.currentTranslations.license_notice_link }}</a>{{ i18n.currentTranslations.license_notice_end }}
+      {{ i18n.currentTranslations.license_notice_credit }}
     </p>
     <p class="license-blog-link-line">
-      <span class="license-label">博客链接</span>
+      <span class="license-label">{{ i18n.currentTranslations.license_blog_link }}</span>
       <a :href="permalink" target="_blank" rel="noopener">{{ permalink }}</a>
     </p>
   </section>
 </template>
 
 <script setup>
+import { useI18nStore } from '@/shared/stores/i18nStore'
+
 defineProps({
   permalink: String
 })
+
+const i18n = useI18nStore()
 </script>
 
 <style scoped>

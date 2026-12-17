@@ -116,7 +116,7 @@ export function parseAnnouncement(message) {
 
     if (SECTION_RE.test(line)) {
       const title = line.replace(SECTION_RE, '').trim()
-      currentSection = { title: title || '更新', blocks: [] }
+      currentSection = { title: title || '更新', blocks: [] } // i18n-ignore: 公告解析兜底标题
       sections.push(currentSection)
       continue
     }

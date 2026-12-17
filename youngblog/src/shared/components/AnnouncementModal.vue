@@ -36,11 +36,11 @@
             </div>
             <button ref="closeBtn" class="ann-modal-close" type="button" @click="closeModal">
               <i class="fas fa-times" aria-hidden="true"></i>
-              <span class="visually-hidden">关闭</span>
+              <span class="visually-hidden">{{ i18n.currentTranslations.close }}</span>
             </button>
           </header>
 
-          <nav v-if="sectionTitles.length > 1" class="ann-modal-index" aria-label="公告章节">
+          <nav v-if="sectionTitles.length > 1" class="ann-modal-index" :aria-label="i18n.currentTranslations.announcement_sections_label">
             <button
               v-for="(title, index) in sectionTitles"
               :key="index"
@@ -56,7 +56,7 @@
 
           <div ref="bodyRef" class="ann-modal-body" @scroll.passive="handleScroll">
             <div v-if="isLoading" class="ann-modal-status">
-              <LoadingDots />
+              <LoadingDots :label="i18n.currentTranslations.loading" />
             </div>
             <div v-else-if="!announcementData" class="ann-modal-status">
               {{ i18n.currentTranslations.announcements_empty }}
@@ -114,7 +114,7 @@ function formatDate(dateStr) {
       return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
     }
     if (lang === 'ja') {
-      return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`
+      return date.toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })
     }
     return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
   } catch {

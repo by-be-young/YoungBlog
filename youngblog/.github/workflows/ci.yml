@@ -48,6 +48,11 @@ jobs:
         run: npm run check:content
         continue-on-error: true
 
+      # 三语硬编码检查，先告警不阻断；稳定后再改为必需
+      - name: Check i18n hardcoded text (non-blocking)
+        run: npm run check:i18n
+        continue-on-error: true
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:

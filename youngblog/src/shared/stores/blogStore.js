@@ -9,7 +9,7 @@ export const useBlogStore = defineStore('blog', () => {
 
     // 首页分类规则（与 main.js 保持一致）
     const HOME_CATEGORY_RULES = {
-        learningFirstTags: new Set(['二上', '二下']),
+        learningFirstTags: new Set(['二上', '二下']), // i18n-ignore: 分类数据键
         learningKey: 'home_category_learning',
         entertainmentKey: 'home_category_entertainment'
     }
@@ -56,8 +56,8 @@ export const useBlogStore = defineStore('blog', () => {
 
         if (blog?.category?.trim()) {
             const normalized = blog.category.trim()
-            if (normalized === '学习') return HOME_CATEGORY_RULES.learningKey
-            if (normalized === '娱乐') return HOME_CATEGORY_RULES.entertainmentKey
+            if (normalized === '学习') return HOME_CATEGORY_RULES.learningKey // i18n-ignore: 分类数据键
+            if (normalized === '娱乐') return HOME_CATEGORY_RULES.entertainmentKey // i18n-ignore: 分类数据键
         }
 
         const tags = Array.isArray(blog?.tags) ? blog.tags : []
@@ -122,7 +122,7 @@ export const useBlogStore = defineStore('blog', () => {
             const data = await response.json()
 
             if (!Array.isArray(data)) {
-                throw new Error('数据格式错误：期望数组')
+                throw new Error('数据格式错误：期望数组') // i18n-ignore: 内部错误对象
             }
 
             blogs.value = data

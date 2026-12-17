@@ -7,7 +7,7 @@
     <header class="profile-head">
       <div class="avatar-ring">
         <div class="avatar">
-          <img :src="resolveUrl('/assets/avatar.webp')" alt="头像" />
+          <img :src="resolveUrl('/assets/avatar.webp')" :alt="i18n.currentTranslations.avatar_alt" />
         </div>
       </div>
 

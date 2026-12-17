@@ -184,8 +184,8 @@ export function useAnswer() {
     }
 
     // 判断题的两种选项写法
-    const JUDGE_TRUE_WORDS = new Set(['对', '正确', '√', '是', '真', 'true', 't', 'yes'])
-    const JUDGE_FALSE_WORDS = new Set(['错', '错误', '×', '否', '假', 'false', 'f', 'no'])
+    const JUDGE_TRUE_WORDS = new Set(['对', '正确', '√', '是', '真', 'true', 't', 'yes']) // i18n-ignore: 答题判定词表
+    const JUDGE_FALSE_WORDS = new Set(['错', '错误', '×', '否', '假', 'false', 'f', 'no']) // i18n-ignore: 答题判定词表
 
     function normalizeOptionWord(text) {
         return String(text || '')
@@ -361,8 +361,8 @@ export function useAnswer() {
         submitBtn.setAttribute('aria-disabled', 'true')
         submitBtn.disabled = true
         const submitLabel = submitBtn.querySelector('.answer-submit-label')
-        if (submitLabel) submitLabel.textContent = i18n.get('submit_done', '已提交')
-        else submitBtn.textContent = i18n.get('submit_done', '已提交')
+        if (submitLabel) submitLabel.textContent = i18n.get('submit_done')
+        else submitBtn.textContent = i18n.get('submit_done')
         updateTaskStats(task?.closest('.article-content') || document)
     }
 
@@ -399,16 +399,16 @@ export function useAnswer() {
             }
             statsEl.innerHTML = `
         <span class="md-task-stats-main">
-          <span class="md-task-stats-label">${i18n.get('stats_correct_count', '答对数：')}</span>
+          <span class="md-task-stats-label">${i18n.get('stats_correct_count')}</span>
           <span class="md-task-stats-value">${correct}</span>
-          <span class="md-task-stats-label">${i18n.get('stats_answered_count', '总答题数：')}</span>
+          <span class="md-task-stats-label">${i18n.get('stats_answered_count')}</span>
           <span class="md-task-stats-value">${answered}</span>
-          <span class="md-task-stats-label">${i18n.get('stats_total_count', '总题数：')}</span>
+          <span class="md-task-stats-label">${i18n.get('stats_total_count')}</span>
           <span class="md-task-stats-value">${total}</span>
         </span>
         ${hasRate ? `
           <span class="md-task-stats-rate">
-            <span class="md-task-stats-label">${i18n.get('stats_accuracy', '正确率：')}</span>
+            <span class="md-task-stats-label">${i18n.get('stats_accuracy')}</span>
             <span class="md-task-stats-value">${rate}%</span>
           </span>
         ` : ''}

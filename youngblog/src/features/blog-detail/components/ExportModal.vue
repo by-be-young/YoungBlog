@@ -192,9 +192,9 @@ function stripFrontMatter(md) {
 function normalizeExerciseMarkers(md) {
   if (!md) return md
   let normalized = md
-    .replace(/\[task\]/gi, '例题：')
-    .replace(/\[answer\]/gi, '答案：')
-    .replace(/\[analysis\]/gi, '解析：')
+    .replace(/\[task\]/gi, i18n.get('export_task_prefix'))
+    .replace(/\[answer\]/gi, i18n.get('export_answer_prefix'))
+    .replace(/\[analysis\]/gi, i18n.get('export_analysis_prefix'))
   normalized = normalized.replace(/\[(?:\\|\/)?(?:task|answer|analysis|question|options)\]/gi, '')
   return normalized
 }

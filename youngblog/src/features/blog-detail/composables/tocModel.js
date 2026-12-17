@@ -14,7 +14,7 @@
 export const STAR_MARKER_RE = /(?:【\s*[!！]\s*】|\[\s*[!！]\s*\]|［\s*[!！]\s*］)\s*$/u
 
 /** 只有标记、没有文字的标题仍然保留一个兜底文本 */
-const FALLBACK_TEXT = '未命名标题'
+const FALLBACK_TEXT = '未命名标题' // i18n-ignore: 纯函数模型兜底文本
 
 function collapseWhitespace(value) {
   return String(value ?? '')

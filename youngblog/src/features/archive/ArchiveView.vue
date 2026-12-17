@@ -109,7 +109,7 @@
 
                 <!-- 侧边栏：移动端打开日历抽屉时，真实节点会被移动到抽屉内（而非克隆），
                      因此按钮交互、日历状态与筛选高亮都能保持同步 -->
-                <aside class="archive-sidebar" aria-label="归档日历" ref="sidebarRef">
+                <aside class="archive-sidebar" :aria-label="i18n.currentTranslations.archive_calendar_sidebar" ref="sidebarRef">
                     <div class="calendar-card" id="calendarCard">
                         <div class="calendar-top">
                             <div class="calendar-top-row">
@@ -162,7 +162,8 @@
         </section>
 
         <!-- 移动端悬浮按钮 -->
-        <button id="calendarFab" class="calendar-fab" ref="calendarFabRef" @click="openCalendarModal" aria-label="打开日历"
+        <button id="calendarFab" class="calendar-fab" ref="calendarFabRef" @click="openCalendarModal"
+            :aria-label="i18n.currentTranslations.archive_calendar_open"
             :aria-expanded="isModalOpen">
             <i class="fas fa-calendar-alt" aria-hidden="true"></i>
         </button>
@@ -181,7 +182,8 @@
                         </span>
                         {{ i18n.currentTranslations.archive_calendar }}
                     </span>
-                    <button class="calendar-modal-close" @click="closeCalendarModal" aria-label="关闭日历">
+                    <button class="calendar-modal-close" @click="closeCalendarModal"
+                        :aria-label="i18n.currentTranslations.archive_calendar_close">
                         <i class="fas fa-times"></i>
                     </button>
                 </div>
@@ -285,7 +287,7 @@ const archiveYearsData = computed(() => {
         if (!monthGroup) {
             const label = lang === 'en'
                 ? new Intl.DateTimeFormat('en-US', { month: 'long' }).format(date)
-                : `${Number(month)}月`
+                : `${Number(month)}月` // i18n-ignore: 日历本地化格式
             monthGroup = { key: monthKey, month, label, items: [] }
             yearGroup.monthMap.set(monthKey, monthGroup)
             yearGroup.months.push(monthGroup)
@@ -346,7 +348,7 @@ const yearSpan = computed(() => {
     const min = Math.min(...years)
     const max = Math.max(...years)
     const lang = i18n.getLang()
-    const suffix = lang === 'zh' || lang === 'ja' ? '年' : ''
+    const suffix = lang === 'zh' || lang === 'ja' ? '年' : '' // i18n-ignore: 日历本地化格式
     return min === max ? `${min}${suffix}` : `${min} – ${max}`
 })
 
@@ -413,18 +415,19 @@ const calendarLabel = computed(() => {
     const m = cursorDate.value.getMonth()
     const lang = i18n.getLang()
     if (calendarView.value === 'year') {
+        // i18n-ignore: 日历本地化格式（令和年号）
         if (lang === 'ja' && y >= 2019) {
             const reiwa = y - 2018
-            const era = reiwa === 1 ? '（令和元年）' : `（令和${reiwa}年）`
-            return `${y}年 ${era}`
+            const era = reiwa === 1 ? '（令和元年）' : `（令和${reiwa}年）` // i18n-ignore: 日历本地化格式
+            return `${y}年 ${era}` // i18n-ignore: 日历本地化格式
         }
-        return `${y}年`
+        return `${y}年` // i18n-ignore: 日历本地化格式
     }
     try {
         const locale = lang === 'zh' ? 'zh-CN' : lang === 'ja' ? 'ja-JP' : 'en-US'
         return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long' }).format(new Date(y, m, 1))
     } catch {
-        return `${y}年${m + 1}月`
+        return `${y}年${m + 1}月` // i18n-ignore: 日历本地化格式
     }
 })
 
@@ -433,11 +436,12 @@ function renderMonthView(year, month, weekStart, lang) {
     const firstDay = new Date(year, month, 1).getDay()
     const daysInMonth = new Date(year, month + 1, 0).getDate()
 
-    let weekdays = ['一', '二', '三', '四', '五', '六', '日']
+    // i18n-ignore: 日历本地化格式（星期表）
+    let weekdays = ['一', '二', '三', '四', '五', '六', '日'] // i18n-ignore: 日历本地化格式
     if (lang === 'en') {
         weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
     } else if (lang === 'ja') {
-        weekdays = ['月', '火', '水', '木', '金', '土', '日']
+        weekdays = ['月', '火', '水', '木', '金', '土', '日'] // i18n-ignore: 日历本地化格式
     }
     if (weekStart === 0) {
         weekdays = [weekdays[6], ...weekdays.slice(0, 6)]
@@ -466,7 +470,7 @@ function renderMonthView(year, month, weekStart, lang) {
             has ? `heat-${level}` : '',
             isToday ? 'is-today' : ''
         ].filter(Boolean).join(' ')
-        const tip = has ? ` data-tip="${count} 篇"` : ''
+        const tip = has ? ` data-tip="${count} 篇"` : '' // i18n-ignore: 日历热力提示
         const target = has ? ` data-target-date="${key}"` : ''
         html += `<div class="${cls}"${tip}${target}><span>${d}</span></div>`
     }
@@ -482,9 +486,9 @@ function renderYearView(year, lang) {
         const has = count > 0
         const level = monthHeatLevel(count)
         const cls = has ? `cal-month has-posts heat-${level}` : 'cal-month'
-        const tip = has ? ` data-tip="${count} 篇"` : ''
+        const tip = has ? ` data-tip="${count} 篇"` : '' // i18n-ignore: 日历热力提示
         const target = has ? ` data-target-month="${key}"` : ''
-        let label = `${m + 1}月`
+        let label = `${m + 1}月` // i18n-ignore: 日历本地化格式
         if (lang === 'en') {
             try {
                 label = new Intl.DateTimeFormat('en-US', { month: 'short' }).format(new Date(year, m, 1))
@@ -730,9 +734,9 @@ function formatDate(dateStr) {
             let era = ''
             if (y >= 2019) {
                 const reiwa = y - 2018
-                era = reiwa === 1 ? '（令和元年）' : `（令和${reiwa}年）`
+                era = reiwa === 1 ? '（令和元年）' : `（令和${reiwa}年）` // i18n-ignore: 日历本地化格式
             }
-            return `${y}年${m}月${d}日 ${era}`
+            return `${y}年${m}月${d}日 ${era}` // i18n-ignore: 日历本地化格式
         }
         return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
     } catch {

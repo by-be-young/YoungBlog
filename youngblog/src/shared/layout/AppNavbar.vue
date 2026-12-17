@@ -4,7 +4,7 @@
       <!-- 品牌区 -->
       <div class="nav-brand">
         <router-link class="nav-avatar" to="/about">
-          <img :src="resolveUrl('/assets/avatar.webp')" alt="头像" />
+          <img :src="resolveUrl('/assets/avatar.webp')" :alt="i18n.currentTranslations.avatar_alt" />
         </router-link>
         <router-link class="nav-brand-link" to="/">
           <span>{{ i18n.currentTranslations.brand }}</span>
@@ -50,7 +50,7 @@
     <div class="nav-drawer-root" :class="{ 'is-open': isMenuOpen }" :inert="isMenuOpen ? undefined : true">
       <div class="nav-drawer-backdrop" @click="closeMenu"></div>
 
-      <aside class="nav-drawer" role="dialog" aria-modal="true" aria-label="站点导航">
+      <aside class="nav-drawer" role="dialog" aria-modal="true" :aria-label="i18n.currentTranslations.nav_site_label">
         <nav class="nav-drawer-nav">
           <ul class="nav-drawer-menu">
             <li v-for="(item, index) in menuItems" :key="item.path" :style="{ '--i': index }">

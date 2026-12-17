@@ -207,28 +207,15 @@ const titleChars = computed(() => Array.from(title.value || ''))
 const subtitle = computed(() => (i18n.get('welcome_text') || '').split('\n').join(' · '))
 
 /* 加载屏内的操作性文案（随语言切换） */
-const ENTRY_TEXT = {
-  zh: {
-    enter: '点击进入',
-    ready: '全部资源已就绪',
-    action: '点击屏幕任意处进入首页',
-    skip: '点击任意处跳过',
-  },
-  en: {
-    enter: 'Click to enter',
-    ready: 'All assets ready',
-    action: 'Click anywhere to enter',
-    skip: 'Click anywhere to skip',
-  },
-  ja: {
-    enter: 'クリックして開始',
-    ready: 'すべての準備が完了',
-    action: '画面のどこかをクリックで開始',
-    skip: 'クリックでスキップ',
-  },
-}
-
-const entryText = computed(() => ENTRY_TEXT[langCode.value] || ENTRY_TEXT.zh)
+const entryText = computed(() => {
+  const t = i18n.currentTranslations
+  return {
+    enter: t.entry_enter,
+    ready: t.entry_ready,
+    action: t.entry_action,
+    skip: t.entry_skip,
+  }
+})
 
 /* ---------- 入场动画时间轴 ---------- */
 // boot → loading → ready（短暂停留）→ entering → exiting → done

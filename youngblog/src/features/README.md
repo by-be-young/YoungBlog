@@ -28,7 +28,7 @@ features/<feature>/
 ## 新增功能域
 
 1. 建目录、视图与 `README.md`。
-2. 在 `src/router/index.js` 注册路由（`meta.title` 必须填写）。
+2. 在 `src/router/index.js` 注册路由（`meta.titleKey` 必须填写并对应三语键）。
 3. 在 `src/shared/stores/i18nStore.js` 补 `zh` / `en` / `ja`。
 4. 如需导航入口，改 `src/shared/layout/AppNavbar.vue`。
 5. 更新 `docs/架构/模块地图.md` 与 `docs/文档索引.md`（如新增文档）。

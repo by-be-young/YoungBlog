@@ -1,53 +1,54 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { useI18nStore } from '@/shared/stores/i18nStore'
 
 const routes = [
   {
     path: '/',
     name: 'Home',
     component: () => import('../features/home/HomeView.vue'),
-    meta: { title: '首页' }
+    meta: { titleKey: 'home' }
   },
   {
     path: '/archive',
     name: 'Archive',
     component: () => import('../features/archive/ArchiveView.vue'),
-    meta: { title: '归档' }
+    meta: { titleKey: 'archive' }
   },
   {
     path: '/categories',
     name: 'Categories',
     component: () => import('../features/categories/CategoriesView.vue'),
-    meta: { title: '分类' }
+    meta: { titleKey: 'categories' }
   },
   {
     path: '/quick-links',
     name: 'QuickLinks',
     component: () => import('../features/quick-links/QuickLinksView.vue'),
-    meta: { title: '快速链接' }
+    meta: { titleKey: 'quicklinks' }
   },
   {
     path: '/series',
     name: 'Series',
     component: () => import('../features/series/SeriesView.vue'),
-    meta: { title: '系列' }
+    meta: { titleKey: 'series' }
   },
   {
     path: '/about',
     name: 'About',
     component: () => import('../features/about/AboutView.vue'),
-    meta: { title: '关于' }
+    meta: { titleKey: 'about' }
   },
   {
     path: '/announcements',
     name: 'Announcements',
     component: () => import('../features/announcements/AnnouncementsView.vue'),
-    meta: { title: '公告' }
+    meta: { titleKey: 'announcements_title' }
   },
   {
     path: '/blog/:id',
     name: 'BlogDetail',
     component: () => import('../features/blog-detail/BlogDetailView.vue'),
-    meta: { title: '博客详情' }
+    meta: { titleKey: 'blog_detail_fallback_title' }
   },
   // 兼容旧链接：/blog-detail.html?id=xxx → /blog/xxx
   {
@@ -82,11 +83,29 @@ const router = createRouter({
   }
 })
 
-// 全局前置守卫：设置页面标题
+// 全局前置守卫：按当前语言设置页面标题
+function applyDocumentTitle(to) {
+  const key = to?.meta?.titleKey
+  let title = ''
+  if (key) {
+    try {
+      const i18n = useI18nStore()
+      title = i18n.currentTranslations[key] || ''
+    } catch {
+      title = ''
+    }
+  }
+  document.title = title ? `${title} | YoungBlog` : 'YoungBlog'
+}
+
 router.beforeEach((to) => {
-  const defaultTitle = 'YoungBlog'
-  const title = to.meta?.title
-  document.title = title ? `${title} | YoungBlog` : defaultTitle
+  applyDocumentTitle(to)
 })
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('site:languageChanged', () => {
+    applyDocumentTitle(router.currentRoute.value)
+  })
+}
 
 export default router

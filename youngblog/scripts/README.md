@@ -16,6 +16,7 @@ Node.js 脚本，负责内容索引、构建后处理、本地预览、图片优
 | `verify-detail-mobile.mjs` | `node scripts/verify-detail-mobile.mjs --id <id>` | 注入探针，跑多视口几何断言 | 写临时目录与截图；失败退出码 1 |
 | `check-docs.mjs` | `npm run check:docs` | 校验 Markdown 相对链接 | 只读；失败退出码 1 |
 | `check-content.mjs` | `npm run check:content` | 校验 `blogs/**/*.md` 的内容规则（frontmatter、标题层级、习题块、引用、资源路径） | 只读；有 error 退出码 1，`--strict` 时 warning 也失败 |
+| `check-i18n.mjs` | `npm run check:i18n` | 校验 `src/` 中的硬编码中文与三语词典键 / 占位符一致性（I01–I04） | 只读；有 error 退出码 1，`--strict` 时 warning 也失败 |
 
 ## generate.js
 
@@ -62,6 +63,19 @@ node scripts/check-content.mjs --json        # 输出 JSON
 - 规则见脚本顶部注释 C01–C08；输出 `文件:行号` 与规则号，有 error 时退出码 1。
 - 校验逻辑与 `src/shared/composables/useMarkdown.js` 对齐：习题块闭合标记、选项字母、答案字母、标题星标与 `[[#标题]]` 归一化、图片路径解析。
 - 规则调整时同步更新本文、`docs/参考/脚本参考.md` 与 `docs/智能协作/内容写作提示词.md` 第 9 节。
+
+## check-i18n.mjs
+
+```bash
+npm run check:i18n                        # 全量检查
+node scripts/check-i18n.mjs --strict      # warning 也导致退出码 1
+node scripts/check-i18n.mjs --json        # 输出 JSON
+```
+
+- 扫描 `src/**/*.vue` 与 `src/**/*.js`；剥离 HTML / JS 注释后，检查模板文本节点（I01）、`aria-label` / `aria-description` / `title` / `placeholder` / `alt` 属性（I02）与脚本中的中文（I03）。
+- 同时校验 `i18nStore.js` 的 zh / en / ja 键集合与 `{param}` 占位符是否一致（I04）。
+- 豁免：行内或上一行写 `i18n-ignore` 的行（如品牌水印、法定备案号、日历本地化格式、数据键）；带 `data-i18n` 的 HTML 模板占位；文件级豁免见脚本 `FILE_IGNORE`。
+- 规则见脚本顶部注释；输出 `文件:行号` 与规则号，有 error 时退出码 1。
 
 ## 新增脚本约定
 

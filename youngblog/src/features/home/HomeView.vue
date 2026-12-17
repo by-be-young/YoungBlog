@@ -68,6 +68,7 @@
     <!-- ============ 内容 ============ -->
     <section class="content-section">
       <div class="content-topline" aria-hidden="true"></div>
+      <!-- i18n-ignore: 品牌装饰水印 -->
       <div class="content-watermark" aria-hidden="true">逃避行</div>
 
       <div class="container content-wrapper">

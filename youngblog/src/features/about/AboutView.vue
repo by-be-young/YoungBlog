@@ -6,7 +6,7 @@
         <aside class="blog-toc" id="profile-card-aside">
           <div class="profile-card" id="about-profile-card">
             <div class="avatar">
-              <img :src="resolveUrl('/assets/avatar.webp')" alt="头像">
+              <img :src="resolveUrl('/assets/avatar.webp')" :alt="i18n.currentTranslations.avatar_alt">
             </div>
             <h2 class="name">{{ i18n.t('profile_name') }}</h2>
 
@@ -129,7 +129,7 @@ const loadAbout = async () => {
     }
   }
 
-  renderedHtml.value = '<p>内容加载失败，请稍后重试。</p>'
+  renderedHtml.value = `<p>${i18n.get('about_load_failed')}</p>`
 }
 
 onMounted(() => {

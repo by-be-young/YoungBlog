@@ -65,7 +65,7 @@ export const useMusicStore = defineStore('music', () => {
 
     // 仍未选中曲目 → 默认播放第一首（来自悬浮球点击）
     if (!currentTrack.value) {
-      currentTrack.value = '抹不去的记忆.mp3'
+      currentTrack.value = '抹不去的记忆.mp3' // i18n-ignore: 音频文件名
     }
 
     // 仅当曲目确实切换时才重新加载（避免 URL 编码导致的误判）

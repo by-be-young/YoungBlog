@@ -1,7 +1,7 @@
 <template>
   <main class="categories-page">
     <section class="categories-section">
-      <header class="cat-masthead" :class="{ 'is-muted': filterOpen }" aria-label="分类页标题">
+      <header class="cat-masthead" :class="{ 'is-muted': filterOpen }" :aria-label="t('categories_masthead_label').value">
         <span class="cat-masthead__eyebrow">CATEGORIES · 02</span>
         <h1 class="cat-masthead__title">{{ t('categories') }}</h1>
         <p class="cat-masthead__meta">
@@ -140,9 +140,9 @@ const filterOptions = [
 ]
 
 const levelLabels = computed(() => [
-  t('label_domain').value || '领域',
-  t('label_subject').value || '科目',
-  t('label_topic').value || '主题',
+  t('label_domain').value,
+  t('label_subject').value,
+  t('label_topic').value,
 ])
 
 /** 筛选指纹：变化时让卡片重挂载，重播瀑布入场 */
@@ -157,12 +157,12 @@ const reducedMotion = ref(Boolean(motionQuery?.matches))
 const isLearningBlog = (blog) => {
   if (blog?.category?.trim()) {
     const normalized = blog.category.trim()
-    if (normalized === '学习') return true
-    if (normalized === '娱乐') return false
+    if (normalized === '学习') return true // i18n-ignore: 分类数据键
+    if (normalized === '娱乐') return false // i18n-ignore: 分类数据键
   }
   const tags = Array.isArray(blog?.tags) ? blog.tags : []
   const firstTag = typeof tags[0] === 'string' ? tags[0].trim() : ''
-  return firstTag === '二上' || firstTag === '二下'
+  return firstTag === '二上' || firstTag === '二下' // i18n-ignore: 分类数据键
 }
 
 // ==================== 标签树构建 ====================

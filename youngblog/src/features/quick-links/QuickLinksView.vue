@@ -4,15 +4,15 @@
       <header class="quick-links-head">
         <div class="quick-links-head-copy">
           <span class="quick-links-eyebrow">LINK ATLAS · 04</span>
-          <h1 class="quick-links-title">{{ i18n.t('quick_title') }}</h1>
+          <h1 class="quick-links-title">{{ i18n.currentTranslations.quick_title }}</h1>
           <p class="quick-links-meta">
-            <b>{{ categories.length }}</b> {{ i18n.t('quick_categories') }}
+            <b>{{ categories.length }}</b> {{ i18n.currentTranslations.quick_categories }}
             <i aria-hidden="true"></i>
-            <b>{{ totalLinks }}</b> {{ i18n.t('quick_links_unit') }}
+            <b>{{ totalLinks }}</b> {{ i18n.currentTranslations.quick_links_unit }}
           </p>
         </div>
 
-        <div class="quick-links-tabs" role="tablist" :aria-label="i18n.t('quick_title')">
+        <div class="quick-links-tabs" role="tablist" :aria-label="i18n.currentTranslations.quick_title">
           <button
             v-for="(cat, index) in categories"
             :key="cat.key"
@@ -32,15 +32,15 @@
 
       <div class="quick-links-layout">
         <!-- 桌面端侧边栏 -->
-        <aside class="quick-links-sidebar" aria-label="快速链接分类">
+        <aside class="quick-links-sidebar" :aria-label="i18n.currentTranslations.quick_sidebar_label">
           <div class="quick-links-panel">
-            <div class="quick-links-wheel-wrap" aria-label="分类选择">
+            <div class="quick-links-wheel-wrap" :aria-label="i18n.currentTranslations.quick_category_select">
               <div
                 ref="wheelRef"
                 class="quick-links-wheel"
                 tabindex="0"
                 role="listbox"
-                aria-label="分类选择（上下滚动或方向键切换）"
+                :aria-label="i18n.currentTranslations.quick_category_select_hint"
                 @scroll="onWheelScroll('desktop', $event)"
                 @wheel.prevent="onWheelZoom('desktop', $event)"
                 @click="onWheelClick('desktop', $event)"
@@ -65,7 +65,7 @@
 
         <!-- 卡片网格（动态渲染容器） -->
         <div class="quick-links-main">
-          <div ref="gridRef" class="quick-links-grid" aria-label="链接列表">
+          <div ref="gridRef" class="quick-links-grid" :aria-label="i18n.currentTranslations.quick_list_label">
             <!-- 卡片由 renderCards 动态插入 -->
           </div>
         </div>
@@ -76,7 +76,7 @@
     <button
       v-show="isNarrow"
       class="quick-links-fab"
-      aria-label="打开筛选"
+      :aria-label="i18n.currentTranslations.quick_filter_open"
       @click="openModal"
     >
       <i class="fas fa-filter"></i>
@@ -95,13 +95,13 @@
         <div class="quick-links-modal-inner" role="dialog" aria-modal="true">
           <div class="quick-links-modal-body">
             <div class="quick-links-panel">
-              <div class="quick-links-wheel-wrap" aria-label="分类选择">
+              <div class="quick-links-wheel-wrap" :aria-label="i18n.currentTranslations.quick_category_select">
                 <div
                   ref="modalWheelRef"
                   class="quick-links-wheel"
                   tabindex="0"
                   role="listbox"
-                  aria-label="分类选择（上下滚动或方向键切换）"
+                  :aria-label="i18n.currentTranslations.quick_category_select_hint"
                   @scroll="onWheelScroll('modal', $event)"
                   @wheel.prevent="onWheelZoom('modal', $event)"
                   @click="onWheelClick('modal', $event)"
@@ -130,42 +130,10 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { resolveUrl } from '@/shared/utils/url'
 import { useI18nStore } from '@/shared/stores/i18nStore'
-// ---------- i18n 简易实现 ----------
-const i18n = reactive({
-  lang: 'zh',
-  messages: {
-    zh: {
-      quick_title: '快捷链接',
-      quick_categories: '个分类',
-      quick_links_unit: '条链接',
-      quick_no_links: '该分类下暂无链接。',
-      quick_links_load_failed: '加载失败：请检查 data/quick-links.json',
-      link_unnamed: '未命名链接',
-    },
-    en: {
-      quick_title: 'Quick Links',
-      quick_categories: 'categories',
-      quick_links_unit: 'links',
-      quick_no_links: 'No links in this category.',
-      quick_links_load_failed: 'Load failed: please check data/quick-links.json',
-      link_unnamed: 'Unnamed Link',
-    },
-    ja: {
-      quick_title: 'クイックリンク',
-      quick_categories: 'カテゴリ',
-      quick_links_unit: '件のリンク',
-      quick_no_links: 'このカテゴリにはリンクがありません。',
-      quick_links_load_failed: '読み込みに失敗しました：data/quick-links.json を確認してください',
-      link_unnamed: '名称未設定のリンク',
-    },
-  },
-  t(key) {
-    return this.messages[this.lang]?.[key] || this.messages.zh[key] || key
-  },
-})
+const i18n = useI18nStore()
 
 // ---------- 常量 ----------
 const DATA_URL = '/data/quick-links.json'
@@ -198,9 +166,6 @@ let closeTimer = null
 const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false
 
 // ---------- 计算属性 ----------
-const siteI18n = useI18nStore()
-i18n.lang = siteI18n.lang
-
 const currentItems = computed(() => {
   const cat = categories.value.find(c => c.key === selectedKey.value)
   return cat?.items || []
@@ -376,7 +341,7 @@ async function renderCards(items) {
     if (!Array.isArray(items) || items.length === 0) {
       const empty = document.createElement('div')
       empty.className = 'link-empty'
-      empty.textContent = i18n.t('quick_no_links')
+      empty.textContent = i18n.get('quick_no_links')
       grid.appendChild(empty)
       if (lastGridMinHeight > 0) grid.style.minHeight = `${Math.round(lastGridMinHeight)}px`
       return
@@ -384,7 +349,7 @@ async function renderCards(items) {
 
     const createdCards = []
     items.forEach((item, index) => {
-      const title = item?.title ? String(item.title) : i18n.t('link_unnamed')
+      const title = item?.title ? String(item.title) : i18n.get('link_unnamed')
       const url = item?.url ? String(item.url) : '#'
       const image = item?.image ? String(item.image) : ''
 
@@ -620,7 +585,7 @@ async function fetchData() {
   } catch (e) {
     console.error('[QuickLinks] 加载失败:', e)
     if (gridRef.value) {
-      gridRef.value.innerHTML = `<div class="link-empty">${i18n.t('quick_links_load_failed')}</div>`
+      gridRef.value.innerHTML = `<div class="link-empty">${i18n.get('quick_links_load_failed')}</div>`
     }
   }
 }
@@ -663,10 +628,6 @@ onUnmounted(() => {
 
 watch(() => i18n.lang, () => {
   if (gridRef.value) renderCards(currentItems.value)
-})
-
-watch(() => siteI18n.lang, (lang) => {
-  i18n.lang = lang
 })
 </script>
 

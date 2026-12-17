@@ -14,7 +14,7 @@
               <i class="fas fa-magnifying-glass"></i>
             </span>
             <span class="atlas-copy">
-              <span class="atlas-kicker">SEARCH ATLAS <i>·</i> 检索图鉴</span>
+              <span class="atlas-kicker">SEARCH ATLAS <i>·</i> {{ i18n.currentTranslations.search_atlas_kicker }}</span>
               <span class="atlas-name">{{ i18n.currentTranslations.search }}</span>
             </span>
           </div>
@@ -96,13 +96,13 @@
                   v-model="keyword"
                   @input="onSearch"
                   @keydown.enter.prevent="handleEnter"
-                  aria-label="搜索输入"
+                  :aria-label="i18n.currentTranslations.search_input_label"
                 />
                 <button
                   v-if="keyword"
                   class="query-clear"
                   type="button"
-                  aria-label="清空搜索"
+                  :aria-label="i18n.currentTranslations.search_clear_label"
                   @click.stop="clearKeyword"
                 >
                   <i class="fas fa-xmark"></i>
@@ -241,13 +241,13 @@
             v-model="keyword"
             @input="onSearch"
             @keydown.enter.prevent="handleEnter"
-            aria-label="搜索输入"
+            :aria-label="i18n.currentTranslations.search_input_label"
           />
           <button
             v-if="keyword"
             class="finder-clear"
             type="button"
-            aria-label="清空搜索"
+            :aria-label="i18n.currentTranslations.search_clear_label"
             @click.stop="clearKeyword"
           >
             <i class="fas fa-xmark"></i>
@@ -266,7 +266,7 @@
               :class="{ 'is-active': index === activeIndex }"
               :style="{ '--h': `${16 + ((index * 7) % 22)}px` }"
               :title="result.h1 || result.h2 || ''"
-              :aria-label="`第 ${index + 1} 处命中`"
+              :aria-label="i18n.currentTranslations.search_hit_label.replace('{n}', String(index + 1))"
               @click="selectHit(result, index)"
             ></button>
           </div>

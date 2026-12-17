@@ -71,7 +71,7 @@ export const useSiteStatsStore = defineStore('siteStats', () => {
         FETCH_CONCURRENCY,
         async (file) => {
           const response = await fetch(resolveUrl(file))
-          if (!response.ok) throw new Error(`无法读取 ${file}（HTTP ${response.status}）`)
+          if (!response.ok) throw new Error(`无法读取 ${file}（HTTP ${response.status}）`) // i18n-ignore: 内部错误对象
           return countReadableChars(await response.text())
         },
       )

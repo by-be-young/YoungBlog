@@ -29,13 +29,13 @@
             </div>
             <button class="settings-modal-close" type="button" @click="closeModal">
               <i class="fas fa-times" aria-hidden="true"></i>
-              <span class="visually-hidden">关闭</span>
+              <span class="visually-hidden">{{ i18n.currentTranslations.close }}</span>
             </button>
           </header>
 
           <div class="settings-modal-content">
             <!-- 左侧标签页 -->
-            <nav class="settings-sidebar" aria-label="设置分类">
+            <nav class="settings-sidebar" :aria-label="i18n.currentTranslations.settings_sidebar_label">
               <button
                 v-for="tab in tabs"
                 :key="tab.key"

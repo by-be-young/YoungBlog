@@ -1,5 +1,5 @@
 <template>
-  <span class="loading-dots" role="status" :aria-label="label">
+  <span class="loading-dots" role="status" :aria-label="ariaLabel">
     <span
       v-for="index in 3"
       :key="index"
@@ -11,10 +11,16 @@
 </template>
 
 <script setup>
-defineProps({
+import { computed } from 'vue'
+import { useI18nStore } from '@/shared/stores/i18nStore'
+
+const props = defineProps({
   /** 供屏幕阅读器朗读的状态文案 */
-  label: { type: String, default: '加载中' },
+  label: { type: String, default: '' },
 })
+
+const i18n = useI18nStore()
+const ariaLabel = computed(() => props.label || i18n.currentTranslations.loading)
 </script>
 
 <style scoped>

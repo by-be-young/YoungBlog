@@ -51,9 +51,9 @@ export function useCodeBlock() {
 
     /** 状态 → i18n key / 图标 */
     const STATE_META = {
-        peek: { key: 'code_peek', icon: 'fas fa-ellipsis', label: '半展开' },
-        expanded: { key: 'code_expand', icon: 'fas fa-chevron-up', label: '展开' },
-        collapsed: { key: 'code_collapse', icon: 'fas fa-chevron-down', label: '收起' }
+        peek: { key: 'code_peek', icon: 'fas fa-ellipsis' },
+        expanded: { key: 'code_expand', icon: 'fas fa-chevron-up' },
+        collapsed: { key: 'code_collapse', icon: 'fas fa-chevron-down' }
     }
 
     /** 取代码块主体（普通代码块 / Mermaid 块） */
@@ -101,7 +101,7 @@ export function useCodeBlock() {
         if (!btn) return
         const label = btn.querySelector('.code-toggle-label')
         const icon = btn.querySelector('i')
-        if (label) label.textContent = i18n.get(meta.key, meta.label)
+        if (label) label.textContent = i18n.get(meta.key)
         if (icon) icon.className = meta.icon
     }
 
@@ -249,7 +249,7 @@ export function useCodeBlock() {
         btnToggle.type = 'button'
         btnToggle.className = 'codeblock__btn'
         btnToggle.dataset.mermaidToggle = '1'
-        btnToggle.innerHTML = '<i class="fas fa-code"></i><span class="mermaid-toggle-label">源码</span>'
+        btnToggle.innerHTML = `<i class="fas fa-code"></i><span class="mermaid-toggle-label">${i18n.get('code_source')}</span>`
 
         // 全屏按钮
         const btnFullscreen = document.createElement('button')
@@ -329,10 +329,10 @@ export function useCodeBlock() {
             const label = btnToggle.querySelector('.mermaid-toggle-label')
             if (showingDiagram) {
                 icon.className = 'fas fa-code'
-                if (label) label.textContent = '源码'
+                if (label) label.textContent = i18n.get('code_source')
             } else {
                 icon.className = 'fas fa-image'
-                if (label) label.textContent = '图表'
+                if (label) label.textContent = i18n.get('code_diagram')
             }
         })
 
@@ -506,11 +506,18 @@ export function useCodeBlock() {
                     const btnCopy = btns[0]
                     if (btnCopy) {
                         const span = btnCopy.querySelector('.code-copy-label')
-                        if (span) span.textContent = i18n.get('code_copy', '复制')
+                        if (span) span.textContent = i18n.get('code_copy')
                     }
                     // Mermaid 全屏按钮文案
                     const fsLabel = container.querySelector('.mermaid-fullscreen-label')
                     if (fsLabel) fsLabel.textContent = i18n.get('code_fullscreen')
+                    // Mermaid 图表/源码切换按钮文案（按当前显示面板）
+                    const toggleLabel = container.querySelector('.mermaid-toggle-label')
+                    if (toggleLabel) {
+                        const diagramWrap = container.querySelector('.mermaid-block__diagram-wrap')
+                        const showingDiagram = !diagramWrap || !diagramWrap.hidden
+                        toggleLabel.textContent = i18n.get(showingDiagram ? 'code_source' : 'code_diagram')
+                    }
                     // 按钮文案表示"当前状态"
                     updateToggleButton(container, container.dataset.codeState || 'expanded')
                 })
@@ -598,10 +605,10 @@ export function useCodeBlock() {
                     const label = btnToggle.querySelector('.mermaid-toggle-label')
                     if (showingDiagram) {
                         if (icon) icon.className = 'fas fa-code'
-                        if (label) label.textContent = '源码'
+                        if (label) label.textContent = i18n.get('code_source')
                     } else {
                         if (icon) icon.className = 'fas fa-image'
-                        if (label) label.textContent = '图表'
+                        if (label) label.textContent = i18n.get('code_diagram')
                     }
                 })
             }

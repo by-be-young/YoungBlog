@@ -71,7 +71,7 @@ const formatDate = (dateStr) => {
       return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
     }
     if (lang === 'ja') {
-      return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`
+      return date.toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })
     }
     return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
   } catch {

@@ -2,7 +2,10 @@
  * 图片查看器组合式函数
  * 功能：全屏查看图片，支持缩放、拖拽、导航、下载、复制
  */
+import { useI18nStore } from '@/shared/stores/i18nStore'
+
 export function useImageViewer() {
+    const i18n = useI18nStore()
     let overlay = null
     let state = null
 
@@ -15,26 +18,53 @@ export function useImageViewer() {
         el.className = 'image-viewer-overlay'
         el.setAttribute('aria-hidden', 'true')
         el.innerHTML = `
-      <div class="image-viewer-stage" role="dialog" aria-modal="true" aria-label="图片查看器">
-        <button class="image-viewer-nav image-viewer-prev" type="button" aria-label="上一张">&#10094;</button>
-        <button class="image-viewer-nav image-viewer-next" type="button" aria-label="下一张">&#10095;</button>
+      <div class="image-viewer-stage" role="dialog" aria-modal="true" aria-label="${i18n.get('image_viewer_label')}">
+        <button class="image-viewer-nav image-viewer-prev" type="button" aria-label="${i18n.get('image_viewer_prev')}">&#10094;</button>
+        <button class="image-viewer-nav image-viewer-next" type="button" aria-label="${i18n.get('image_viewer_next')}">&#10095;</button>
         <div class="image-viewer-toolbar">
           <span class="image-viewer-counter">1 / 1</span>
-          <button class="image-viewer-tool image-viewer-download" type="button" aria-label="下载图片">
+          <button class="image-viewer-tool image-viewer-download" type="button" aria-label="${i18n.get('image_viewer_download')}">
             <i class="fas fa-download" aria-hidden="true"></i>
-            <span class="image-viewer-tool-label">下载</span>
+            <span class="image-viewer-tool-label">${i18n.get('image_viewer_download_short')}</span>
           </button>
-          <button class="image-viewer-tool image-viewer-copy" type="button" aria-label="复制图片">
+          <button class="image-viewer-tool image-viewer-copy" type="button" aria-label="${i18n.get('image_viewer_copy')}">
             <i class="fas fa-copy" aria-hidden="true"></i>
-            <span class="image-viewer-tool-label">复制</span>
+            <span class="image-viewer-tool-label">${i18n.get('image_viewer_copy_short')}</span>
           </button>
-          <button class="image-viewer-close" type="button" aria-label="关闭图片查看器">&times;</button>
+          <button class="image-viewer-close" type="button" aria-label="${i18n.get('image_viewer_close')}">&times;</button>
         </div>
         <img class="image-viewer-image" alt="" draggable="false" />
       </div>
     `
         document.body.appendChild(el)
         return el
+    }
+
+    /**
+     * 同步查看器静态文案（语言切换后重新打开时生效）
+     */
+    function applyOverlayTexts(el) {
+        if (!el) return
+        const stage = el.querySelector('.image-viewer-stage')
+        const prevBtn = el.querySelector('.image-viewer-prev')
+        const nextBtn = el.querySelector('.image-viewer-next')
+        const downloadBtn = el.querySelector('.image-viewer-download')
+        const copyBtn = el.querySelector('.image-viewer-copy')
+        const closeBtn = el.querySelector('.image-viewer-close')
+        if (stage) stage.setAttribute('aria-label', i18n.get('image_viewer_label'))
+        if (prevBtn) prevBtn.setAttribute('aria-label', i18n.get('image_viewer_prev'))
+        if (nextBtn) nextBtn.setAttribute('aria-label', i18n.get('image_viewer_next'))
+        if (downloadBtn) {
+            downloadBtn.setAttribute('aria-label', i18n.get('image_viewer_download'))
+            const label = downloadBtn.querySelector('.image-viewer-tool-label')
+            if (label) label.textContent = i18n.get('image_viewer_download_short')
+        }
+        if (copyBtn) {
+            copyBtn.setAttribute('aria-label', i18n.get('image_viewer_copy'))
+            const label = copyBtn.querySelector('.image-viewer-tool-label')
+            if (label) label.textContent = i18n.get('image_viewer_copy_short')
+        }
+        if (closeBtn) closeBtn.setAttribute('aria-label', i18n.get('image_viewer_close'))
     }
 
     /**
@@ -97,7 +127,7 @@ export function useImageViewer() {
             state.index = ((index % len) + len) % len
             const item = state.items[state.index]
             image.src = item.src
-            image.alt = item.alt || '图片预览'
+            image.alt = item.alt || i18n.get('image_viewer_preview_alt')
             resetTransform()
             counter.textContent = `${state.index + 1} / ${len}`
             prevBtn.disabled = len <= 1
@@ -107,6 +137,7 @@ export function useImageViewer() {
         // 打开
         function open(index) {
             if (!state.items.length) return
+            applyOverlayTexts(overlay)
             show(index || 0)
             overlay.classList.add('is-open')
             overlay.setAttribute('aria-hidden', 'false')
@@ -136,11 +167,11 @@ export function useImageViewer() {
                 const blob = await res.blob()
                 const mime = blob.type || 'image/png'
                 await navigator.clipboard.write([new ClipboardItem({ [mime]: blob })])
-                label.textContent = '已复制'
+                label.textContent = i18n.get('image_viewer_copied')
             } catch {
-                label.textContent = '复制失败'
+                label.textContent = i18n.get('image_viewer_copy_failed')
             }
-            setTimeout(() => { label.textContent = '复制' }, 1200)
+            setTimeout(() => { label.textContent = i18n.get('image_viewer_copy_short') }, 1200)
         }
 
         // 事件绑定
@@ -224,7 +255,7 @@ export function useImageViewer() {
             if (img.dataset.viewerBound) return
             img.dataset.viewerBound = '1'
             const src = img.currentSrc || img.src
-            const alt = img.alt || '图片'
+            const alt = img.alt || i18n.get('image_viewer_image_alt')
             items.push({ src, alt })
             img.classList.add('md-zoomable-image')
             img.setAttribute('role', 'button')

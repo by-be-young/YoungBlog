@@ -30,7 +30,7 @@
             {{ item.label }}
           </button>
         </div>
-        <button ref="closeRef" type="button" class="atlas-close" :aria-label="closeLabel" :title="closeLabel"
+        <button ref="closeRef" type="button" class="atlas-close" :aria-label="resolvedCloseLabel" :title="resolvedCloseLabel"
           @click="emit('close')">
           <i class="fas fa-xmark" aria-hidden="true"></i>
         </button>
@@ -45,7 +45,7 @@
 
       <div v-if="loading" class="atlas-loading" role="status">
         <span class="atlas-loading__cloud" aria-hidden="true"></span>
-        <span>正在铺开云海</span>
+        <span>{{ i18n.currentTranslations.atlas_loading }}</span>
       </div>
 
       <div v-if="sceneError" class="atlas-fallback" role="list">
@@ -53,7 +53,7 @@
         <div class="atlas-fallback__list">
           <button v-for="item in tags" :key="`fallback-${item.tag ?? '__all__'}`" type="button" class="atlas-fallback__item"
             :class="{ 'is-active': item.selected }" @click="selectTag(item.tag)">
-            <span>{{ item.tag === null ? allLabel : item.tag }}</span>
+            <span>{{ item.tag === null ? resolvedAllLabel : item.tag }}</span>
             <em>{{ item.count }}</em>
           </button>
         </div>
@@ -62,26 +62,26 @@
       <div class="atlas-stage__caption" aria-live="polite">
         <span class="atlas-stage__depth">{{ String(activeLevel + 1).padStart(2, '0') }} / {{ String(maxLevels).padStart(2, '0') }}</span>
         <span>{{ levelLabel }}</span>
-        <em v-if="pendingLabel">选择「{{ pendingLabel }}」</em>
+        <em v-if="pendingLabel">{{ i18n.currentTranslations.atlas_pick.replace('{label}', pendingLabel) }}</em>
       </div>
 
       <div class="atlas-stage__count" aria-hidden="true">
         <strong>{{ total }}</strong>
-        <span>篇</span>
+        <span>{{ i18n.currentTranslations.atlas_unit }}</span>
       </div>
 
       <!-- Canvas 不可用时的键盘替代，同时给读屏软件保留可操作入口 -->
       <div class="atlas-a11y">
         <button v-for="item in tags" :key="`sr-${item.tag ?? '__all__'}`" type="button" @click="selectTag(item.tag)">
-          {{ item.tag === null ? allLabel : item.tag }} · {{ item.count }}
+          {{ item.tag === null ? resolvedAllLabel : item.tag }} · {{ item.count }}
         </button>
       </div>
     </div>
 
     <footer class="atlas-foot">
       <nav class="atlas-path" :aria-label="title">
-        <span v-if="!path.length" class="atlas-path__current">{{ allLabel }}</span>
-        <button v-else type="button" class="atlas-path__crumb" @click="emit('jump', 0)">{{ allLabel }}</button>
+        <span v-if="!path.length" class="atlas-path__current">{{ resolvedAllLabel }}</span>
+        <button v-else type="button" class="atlas-path__crumb" @click="emit('jump', 0)">{{ resolvedAllLabel }}</button>
 
         <template v-for="(tag, index) in path" :key="`path-${index}-${tag}`">
           <i class="fas fa-chevron-right atlas-path__sep" aria-hidden="true"></i>
@@ -98,8 +98,8 @@
       </nav>
 
       <div class="atlas-foot__hint">
-        <span><i class="fas fa-hand-pointer" aria-hidden="true"></i> 点击云朵逐级选择</span>
-        <span><kbd>ESC</kbd> 关闭</span>
+        <span><i class="fas fa-hand-pointer" aria-hidden="true"></i> {{ i18n.currentTranslations.atlas_hint_select }}</span>
+        <span><kbd>ESC</kbd> {{ i18n.currentTranslations.atlas_hint_close }}</span>
       </div>
     </footer>
   </section>
@@ -107,6 +107,9 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18nStore } from '@/shared/stores/i18nStore'
+
+const i18n = useI18nStore()
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -122,11 +125,14 @@ const props = defineProps({
   types: { type: Array, default: () => [] },
   currentType: { type: String, default: 'all' },
   title: { type: String, default: '' },
-  allLabel: { type: String, default: '全部' },
-  closeLabel: { type: String, default: '关闭' },
+  allLabel: { type: String, default: '' },
+  closeLabel: { type: String, default: '' },
 })
 
 const emit = defineEmits(['close', 'select', 'jump', 'type'])
+
+const resolvedAllLabel = computed(() => props.allLabel || i18n.currentTranslations.filter_all)
+const resolvedCloseLabel = computed(() => props.closeLabel || i18n.currentTranslations.close)
 
 const stageRef = ref(null)
 const canvasRef = ref(null)
@@ -277,7 +283,8 @@ const drawCloudBody = (context, tone, ghost) => {
 }
 
 const makeCloudCanvas = (item, ghost) => {
-  const key = `${item.tag ?? '__all__'}|${item.count}|${item.tone.join(',')}|${ghost ? 1 : 0}`
+  const label = item.tag === null ? resolvedAllLabel.value : item.tag
+  const key = `${label}|${item.tag ?? '__all__'}|${item.count}|${item.tone.join(',')}|${ghost ? 1 : 0}`
   if (textureCache.has(key)) return textureCache.get(key)
 
   const canvas = document.createElement('canvas')
@@ -286,7 +293,6 @@ const makeCloudCanvas = (item, ghost) => {
   const context = canvas.getContext('2d')
   if (!context) return null
 
-  const label = item.tag === null ? props.allLabel : item.tag
   const tone = item.tone
 
   const halo = context.createRadialGradient(400, 208, 22, 400, 208, 352)
@@ -855,6 +861,15 @@ watch(
     }
   },
   { deep: true },
+)
+
+// 语言切换时画布上的「全部」等文案需要重建纹理
+watch(
+  () => [i18n.lang, resolvedAllLabel.value],
+  () => {
+    if (!props.open || !ctx) return
+    rebuildMap()
+  },
 )
 
 onMounted(() => {

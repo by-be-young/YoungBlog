@@ -231,7 +231,7 @@ function formatDate(dateStr) {
     return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
   }
   if (lang === 'ja') {
-    return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`
+    return date.toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })
   }
   return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
 }
@@ -335,7 +335,7 @@ async function loadBlog(id = currentBlogId.value) {
     }
 
     blog.value = found
-    document.title = `${found.title || '博客详情'} | YoungBlog`
+    document.title = `${found.title || i18n.get('blog_detail_fallback_title')} | YoungBlog`
     computeNavigation(found)
 
     if (Number.isFinite(found.wordCount)) {
@@ -348,7 +348,7 @@ async function loadBlog(id = currentBlogId.value) {
 
     const response = await fetch(resolveUrl(found.contentFile))
     if (!mounted || token !== loadToken) return
-    if (!response.ok) throw new Error(`文章请求失败（HTTP ${response.status}）`)
+    if (!response.ok) throw new Error(`文章请求失败（HTTP ${response.status}）`) // i18n-ignore: 内部错误对象
 
     const text = await response.text()
     if (!mounted || token !== loadToken) return
