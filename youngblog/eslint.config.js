@@ -33,6 +33,17 @@ export default defineConfig([
     },
   },
 
+  // CommonJS 脚本（如 .cjs 调试脚本）使用 Node 全局变量（require / module 等）
+  {
+    name: 'commonjs/node-globals',
+    files: ['**/*.cjs'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+  },
+
   // public/sw.js 运行在 ServiceWorkerGlobalScope，没有 window 与 document
   {
     name: 'public/sw/worker-globals',

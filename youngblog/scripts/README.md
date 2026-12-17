@@ -15,7 +15,7 @@ Node.js 脚本，负责内容索引、构建后处理、本地预览、图片优
 | `compare-image-quality.mjs` | `npm run check:images` | 对比原图与 WebP 的 PSNR / MAE | 只读，输出指标 |
 | `image-info.mjs` | `node scripts/image-info.mjs <文件…>` | 解析 PNG / JPEG 文件头尺寸 | 只读，打印宽高 |
 | `verify-detail-mobile.mjs` | `node scripts/verify-detail-mobile.mjs --id <id>` | 注入探针，跑多视口几何断言 | 写临时目录与截图；失败退出码 1 |
-| `check-docs.mjs` | `npm run check:docs` | 校验 Markdown 相对链接 | 只读；失败退出码 1 |
+| `check-docs.mjs` | `npm run check:docs` | 校验 Markdown 相对链接、`scripts/...` 脚本与 `npm run <name>` 命令引用 | 只读；失败退出码 1 |
 | `check-content.mjs` | `npm run check:content` | 校验 `blogs/**/*.md` 的内容规则（frontmatter、标题层级、习题块、引用、资源路径） | 只读；有 error 退出码 1，`--strict` 时 warning 也失败 |
 | `check-i18n.mjs` | `npm run check:i18n` | 校验 `src/` 中的硬编码中文与三语词典键 / 占位符一致性（I01–I04） | 只读；有 error 退出码 1，`--strict` 时 warning 也失败 |
 

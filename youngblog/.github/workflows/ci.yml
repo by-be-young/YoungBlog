@@ -30,28 +30,22 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # 存量代码可能存在 lint 问题，先不阻断构建；清理后再改为必需
-      - name: Lint (non-blocking)
+      - name: Lint
         run: npm run lint
-        continue-on-error: true
 
       - name: Build
         run: npm run build
         env:
           CI: true
 
-      - name: Check documentation links
+      - name: Check documentation links and script references
         run: node scripts/check-docs.mjs
 
-      # 存量文章先告警不阻断；清理完成后再改为必需
-      - name: Check content rules (non-blocking)
+      - name: Check content rules
         run: npm run check:content
-        continue-on-error: true
 
-      # 三语硬编码检查，先告警不阻断；稳定后再改为必需
-      - name: Check i18n hardcoded text (non-blocking)
+      - name: Check i18n hardcoded text
         run: npm run check:i18n
-        continue-on-error: true
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
