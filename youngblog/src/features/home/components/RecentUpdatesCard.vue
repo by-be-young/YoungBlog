@@ -29,6 +29,10 @@
       <div class="recent-body">
         <div class="recent-meta">
           <span>{{ formatDate(blog.date) }}</span>
+          <template v-if="formatReadingTime(blog)">
+            <span class="meta-dot" aria-hidden="true"></span>
+            <span>{{ formatReadingTime(blog) }}</span>
+          </template>
           <span v-if="blog.type" class="meta-dot" aria-hidden="true"></span>
           <span v-if="blog.type">{{ blog.type }}</span>
         </div>
@@ -49,6 +53,7 @@ import { useRouter } from 'vue-router'
 import { useI18nStore } from '@/shared/stores/i18nStore'
 import { useBlogStore } from '@/shared/stores/blogStore'
 import { resolveUrl } from '@/shared/utils/url'
+import { estimateReadingTime } from '@/shared/utils/textStats'
 
 const props = defineProps({
   blogs: {
@@ -77,6 +82,16 @@ const formatDate = (dateStr) => {
   } catch {
     return dateStr
   }
+}
+
+const formatReadingTime = (blog) => {
+  const saved = Number(blog?.readingTime)
+  let minutes = Number.isFinite(saved) && saved > 0 ? Math.round(saved) : 0
+  if (!minutes) {
+    const count = Number(blog?.wordCount)
+    if (Number.isFinite(count) && count > 0) minutes = estimateReadingTime(count)
+  }
+  return minutes ? i18n.get('reading_time_minutes').replace('{n}', minutes) : ''
 }
 
 const getCategoryLabel = (blog) => {
@@ -266,8 +281,9 @@ const handleTagClick = (blog, index) => {
 
 .recent-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 9px;
+  gap: 4px 9px;
   font-family: var(--font-ui, -apple-system, 'Segoe UI', sans-serif);
   font-size: 0.69rem;
   letter-spacing: 0.08em;

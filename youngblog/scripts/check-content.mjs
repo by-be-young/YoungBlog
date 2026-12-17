@@ -13,6 +13,7 @@
  *   C06 原始标签：正文出现 `<script` / `<style`
  *   C07 本地绝对路径：正文出现 `C:\` / `D:\` 形式的路径
  *   C08 图片资源：`![[图片]]` 与 `![](路径)` 指向的文件不存在
+ *   C09 来源与核验元数据：`ai_assisted` 取值非法或 `verified` 日期格式非法
  *
  * 不检查（交给渲染或人工）：
  *   - 文风、术语、原题是否被改写
@@ -245,6 +246,31 @@ function checkFile(file, reporter) {
         }
       }
       if (hasTags) reporter.warn('C01', file, lineAt(text, 4 + front.indexOf('\ntags') + 1), 'tags 由目录生成，frontmatter 里的 tags 无效')
+
+      // ---------- C09 来源与核验元数据 ----------
+      const aiLine = lines.find((l) => /^(?:ai_assisted|aiAssisted)\s*:/.test(l))
+      if (aiLine) {
+        const value = aiLine
+          .replace(/^(?:ai_assisted|aiAssisted)\s*:/, '')
+          .replace(/\s+#.*$/, '')
+          .trim()
+          .replace(/^['"]|['"]$/g, '')
+          .toLowerCase()
+        if (!['none', 'draft', 'edited'].includes(value)) {
+          reporter.warn('C09', file, lineAt(text, 4 + front.indexOf(aiLine)), `ai_assisted 仅支持 none / draft / edited，当前为「${value}」`)
+        }
+      }
+      const verifiedLine = lines.find((l) => /^verified\s*:/.test(l))
+      if (verifiedLine) {
+        const value = verifiedLine
+          .replace(/^verified\s*:/, '')
+          .replace(/\s+#.*$/, '')
+          .trim()
+          .replace(/^['"]|['"]$/g, '')
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+          reporter.warn('C09', file, lineAt(text, 4 + front.indexOf(verifiedLine)), `verified 格式建议为 YYYY-MM-DD，当前为「${value}」`)
+        }
+      }
     }
   } else {
     reporter.warn('C01', file, 1, '缺少 frontmatter')

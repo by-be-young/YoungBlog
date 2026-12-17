@@ -122,6 +122,52 @@ function buildKeywords(customList, derivedList) {
 }
 
 /**
+ * 标准化 frontmatter 中的 ai_assisted 字段：仅接受 none / draft / edited
+ * @param {*} value
+ * @returns {string}
+ */
+function normalizeAiAssisted(value) {
+    if (typeof value !== 'string') return '';
+    const normalized = value.trim().toLowerCase();
+    return ['none', 'draft', 'edited'].includes(normalized) ? normalized : '';
+}
+
+/**
+ * 标准化 frontmatter 中的 verified 字段：仅接受 YYYY-MM-DD
+ * @param {*} value
+ * @returns {string}
+ */
+function normalizeVerifiedDate(value) {
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+        return value.toISOString().slice(0, 10);
+    }
+    if (typeof value !== 'string') return '';
+    const text = value.trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : '';
+}
+
+/**
+ * 标准化 frontmatter 中的 sources 字段：支持数组或按行分隔的字符串，去重并限制数量
+ * @param {*} value
+ * @returns {string[]}
+ */
+function normalizeSourceList(value) {
+    const rawList = Array.isArray(value)
+        ? value
+        : (typeof value === 'string' ? value.split(/\r?\n/) : []);
+    const seen = new Set();
+    const result = [];
+    for (const item of rawList) {
+        const text = typeof item === 'string' ? item.trim() : '';
+        if (!text || seen.has(text)) continue;
+        seen.add(text);
+        result.push(text);
+        if (result.length >= 6) break;
+    }
+    return result;
+}
+
+/**
  * 每行一篇文章的 JSON 序列化：保留按篇阅读的便利，同时比 4 空格缩进节省约 30% 体积
  * @param {object[]} list
  * @returns {string}
@@ -563,6 +609,11 @@ async function main() {
                 : '';
         const lang = customLang || detectContentLanguage(parsed.content, 'zh-CN');
 
+        // 可选的来源 / 核验元数据（A-03）：仅在 frontmatter 明确填写时写入索引
+        const aiAssisted = normalizeAiAssisted(data.ai_assisted ?? data.aiAssisted);
+        const sources = normalizeSourceList(data.sources);
+        const verified = normalizeVerifiedDate(data.verified);
+
         // 构建博客文章数据对象
         const blogItem = {
             id,
@@ -586,6 +637,9 @@ async function main() {
             headings,
             lang
         };
+        if (aiAssisted) blogItem.aiAssisted = aiAssisted;
+        if (sources.length) blogItem.sources = sources;
+        if (verified) blogItem.verified = verified;
 
         blogs.push(blogItem);
     }

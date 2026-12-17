@@ -19,6 +19,7 @@ id → blogStore.getBlogById → fetch(resolveUrl(blog.contentFile))
 | 组件 | 作用 |
 | --- | --- |
 | `BlogContent.vue` | 渲染 HTML 并绑定代码块 / Mermaid / 图片 / 习题 / 清单增强 |
+| `ArticleActions.vue` | 详情页底部操作：复制链接、复制引用、系统分享与 GitHub Issue 纠错入口 |
 | `TOC.vue` | 目录视图：树渲染、滚动高亮、自动居中、进度条、移动端弹层、文内引用拦截与返回 |
 | `composables/useBlogToc.js` | 目录数据、章节状态、滚动追踪、跳转栈与短文章布局 |
 | `PostNav.vue` | 上一篇 / 下一篇 / 相似文章 |
@@ -28,6 +29,12 @@ id → blogStore.getBlogById → fetch(resolveUrl(blog.contentFile))
 | `StylusInkLayer.vue` | 触控笔迹层：笔书写、橡皮/撤销/清除，笔迹随滚动，离开页面即清空 |
 
 > `features/about` 复用了 `BlogContent.vue`，以保持与详情页一致的 Markdown 渲染效果。
+
+## 来源、语种与阅读操作
+
+- 详情页头部从 `blogs.json` 读取 `readingTime` 展示阅读时长；`aiAssisted` / `sources` / `verified` 存在时展示低调的来源与核验标注。
+- 当界面语言与文章 `lang` 不一致时，文章头部显示可关闭的语种提示行；切换界面语言会重新评估。
+- 正文下方 `ArticleActions` 提供复制链接、复制引用（标题 + 作者 + 日期 + 链接）、系统分享（`navigator.share` 可用时）与预填文章信息的 GitHub Issue 纠错入口。
 
 ## 设置联动
 

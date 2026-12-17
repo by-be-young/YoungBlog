@@ -29,6 +29,10 @@
     <div class="card-body">
       <div class="card-meta">
         <span class="card-date">{{ formatDate(blog.date) }}</span>
+        <template v-if="readingTimeLabel">
+          <span class="meta-dot" aria-hidden="true"></span>
+          <span class="card-reading">{{ readingTimeLabel }}</span>
+        </template>
         <span class="meta-dot" aria-hidden="true"></span>
         <span class="card-read">
           {{ i18n.currentTranslations.home_read }}
@@ -51,6 +55,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18nStore } from '@/shared/stores/i18nStore'
 import { resolveUrl } from '@/shared/utils/url'
+import { estimateReadingTime } from '@/shared/utils/textStats'
 
 const props = defineProps({
   blog: {
@@ -71,6 +76,16 @@ const blogImage = resolveUrl('/assets/images/lantern_festival.webp')
 const visibleTags = computed(() =>
   Array.isArray(props.blog.tags) ? props.blog.tags.slice(0, 3) : [],
 )
+
+const readingTimeLabel = computed(() => {
+  const saved = Number(props.blog?.readingTime)
+  let minutes = Number.isFinite(saved) && saved > 0 ? Math.round(saved) : 0
+  if (!minutes) {
+    const count = Number(props.blog?.wordCount)
+    if (Number.isFinite(count) && count > 0) minutes = estimateReadingTime(count)
+  }
+  return minutes ? i18n.get('reading_time_minutes').replace('{n}', minutes) : ''
+})
 
 const formatDate = (dateStr) => {
   const date = new Date(dateStr)
@@ -279,8 +294,9 @@ const handleTagClick = (index) => {
 
 .card-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 9px;
+  gap: 4px 9px;
   font-family: var(--font-ui, -apple-system, 'Segoe UI', sans-serif);
   font-size: 0.7rem;
   letter-spacing: 0.08em;

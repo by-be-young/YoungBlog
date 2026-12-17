@@ -49,6 +49,10 @@
                   :label="i18n.get('word_count_loading')"
                 />
               </span>
+              <span v-if="formattedReadingTime" class="article-metric-item">
+                <i class="fas fa-book-open" aria-hidden="true"></i>
+                {{ formattedReadingTime }}
+              </span>
             </div>
 
             <div v-if="blog?.tags?.length" class="tags">
@@ -62,7 +66,51 @@
               </router-link>
             </div>
           </div>
+
+          <div
+            v-if="provenanceHasContent"
+            class="article-provenance"
+            :aria-label="i18n.get('article_provenance_label')"
+          >
+            <span v-if="aiAssistedLabel" class="provenance-item">
+              <i class="fas fa-pen" aria-hidden="true"></i>
+              <span>{{ i18n.get('article_ai_assisted') }}{{ aiAssistedLabel }}</span>
+            </span>
+            <span v-if="blog?.verified" class="provenance-item">
+              <i class="fas fa-check-circle" aria-hidden="true"></i>
+              <span>{{ i18n.get('article_verified') }} {{ formatDate(blog.verified) }}</span>
+            </span>
+            <span v-if="provenanceSources.length" class="provenance-item provenance-sources">
+              <i class="fas fa-link" aria-hidden="true"></i>
+              <span class="provenance-sources-label">{{ i18n.get('article_sources') }}</span>
+              <span class="provenance-sources-list">
+                <template v-for="(source, index) in provenanceSources" :key="source">
+                  <span v-if="index > 0" class="provenance-sep" aria-hidden="true">·</span>
+                  <a
+                    v-if="isExternalSource(source)"
+                    :href="source"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >{{ source }}</a>
+                  <span v-else>{{ source }}</span>
+                </template>
+              </span>
+            </span>
+          </div>
         </header>
+
+        <div v-if="shouldShowLangNotice" class="article-lang-notice" role="status">
+          <i class="fas fa-file-lines" aria-hidden="true"></i>
+          <p>{{ langNoticeText }}</p>
+          <button
+            type="button"
+            class="article-lang-notice-close"
+            :aria-label="i18n.get('article_lang_notice_close')"
+            @click="langNoticeDismissed = true"
+          >
+            <i class="fas fa-times" aria-hidden="true"></i>
+          </button>
+        </div>
 
         <div v-if="articleError" class="article-error" role="alert">
           <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
@@ -87,6 +135,7 @@
             :html="renderedHtml"
             :article-id="blog?.id || ''"
           />
+          <ArticleActions v-if="blog" :blog="blog" :permalink="permalink" />
           <LicenseNotice v-if="blog" :permalink="permalink" />
         </template>
       </article>
@@ -154,10 +203,11 @@ import { useSettingsStore } from '@/shared/stores/settingsStore'
 import { useMarkdown } from '@/shared/composables/useMarkdown'
 import { applyArticleMeta, toOgLocale } from '@/shared/composables/usePageMeta'
 import { resolveUrl } from '@/shared/utils/url'
-import { countReadableChars } from '@/shared/utils/textStats'
+import { countReadableChars, estimateReadingTime } from '@/shared/utils/textStats'
 
 import TOC from '@/features/blog-detail/components/TOC.vue'
 import BlogContent from '@/features/blog-detail/components/BlogContent.vue'
+import ArticleActions from '@/features/blog-detail/components/ArticleActions.vue'
 import PostNav from '@/features/blog-detail/components/PostNav.vue'
 import FloatingControls from '@/features/blog-detail/components/FloatingControls.vue'
 import StylusInkLayer from '@/features/blog-detail/components/StylusInkLayer.vue'
@@ -203,6 +253,65 @@ const formattedArticleWords = computed(() => {
   const lang = i18n.getLang()
   const locale = lang === 'en' ? 'en-US' : lang === 'ja' ? 'ja-JP' : 'zh-CN'
   return Number(wordCount.value).toLocaleString(locale)
+})
+
+const readingMinutes = computed(() => {
+  const value = Number(blog.value?.readingTime)
+  if (Number.isFinite(value) && value > 0) return Math.max(1, Math.round(value))
+  const count = Number(wordCount.value)
+  if (Number.isFinite(count) && count > 0) return estimateReadingTime(count)
+  return 0
+})
+
+const formattedReadingTime = computed(() => {
+  if (!readingMinutes.value) return ''
+  return i18n.get('reading_time_minutes').replace('{n}', readingMinutes.value)
+})
+
+const aiAssistedLabel = computed(() => {
+  const value = String(blog.value?.aiAssisted || '').toLowerCase()
+  if (value === 'draft') return i18n.get('article_ai_draft')
+  if (value === 'edited') return i18n.get('article_ai_edited')
+  return ''
+})
+
+const provenanceSources = computed(() =>
+  Array.isArray(blog.value?.sources)
+    ? blog.value.sources.filter((item) => typeof item === 'string' && item.trim())
+    : [],
+)
+
+const provenanceHasContent = computed(
+  () => Boolean(aiAssistedLabel.value || blog.value?.verified || provenanceSources.value.length),
+)
+
+const langNoticeDismissed = ref(false)
+
+function isExternalSource(source) {
+  return /^https?:\/\//i.test(String(source || '').trim())
+}
+
+function normalizeLangBase(value) {
+  const code = String(value || 'zh-CN').trim().toLowerCase()
+  if (code.startsWith('zh')) return 'zh'
+  if (code.startsWith('ja')) return 'ja'
+  if (code.startsWith('en')) return 'en'
+  return code.split('-')[0] || 'zh'
+}
+
+const articleLangBase = computed(() => normalizeLangBase(blog.value?.lang || 'zh-CN'))
+
+const shouldShowLangNotice = computed(() => {
+  if (!blog.value || isArticleLoading.value || articleError.value || langNoticeDismissed.value) {
+    return false
+  }
+  if (!['zh', 'en', 'ja'].includes(articleLangBase.value)) return false
+  return articleLangBase.value !== i18n.lang
+})
+
+const langNoticeText = computed(() => {
+  const langName = i18n.get(`article_language_${articleLangBase.value}`)
+  return i18n.get('article_lang_notice').replace('{lang}', langName)
 })
 
 const skeletonWidths = [94, 100, 88, 96, 72, 90, 84]
@@ -271,6 +380,7 @@ function resetArticleState() {
   prevBlog.value = null
   nextBlog.value = null
   similarBlog.value = null
+  langNoticeDismissed.value = false
 }
 
 function computeNavigation(found) {
@@ -504,6 +614,13 @@ watch(
   },
 )
 
+watch(
+  () => i18n.lang,
+  () => {
+    langNoticeDismissed.value = false
+  },
+)
+
 onBeforeRouteLeave(() => {
   inkLayerRef.value?.reset()
 })
@@ -694,6 +811,109 @@ onUnmounted(() => {
 
 .metric-loading {
   color: rgba(23, 34, 47, 0.5);
+}
+
+/* ===== 来源与核验标注 ===== */
+.article-provenance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 12px;
+  color: rgba(23, 34, 47, 0.62);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.provenance-item {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.provenance-item i {
+  font-size: 0.8rem;
+  opacity: 0.72;
+}
+
+.provenance-sources-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+
+.provenance-sources-list a {
+  color: #6b8a74;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(136, 187, 167, 0.5);
+  text-underline-offset: 2px;
+  word-break: break-all;
+}
+
+.provenance-sources-list a:hover {
+  color: #376657;
+}
+
+.provenance-sep {
+  opacity: 0.45;
+}
+
+/* ===== 语种提示 ===== */
+.article-lang-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid rgba(154, 215, 255, 0.42);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(236, 247, 255, 0.9), rgba(244, 250, 246, 0.9));
+  color: #365166;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.article-lang-notice > i {
+  flex: 0 0 auto;
+  margin-top: 0.22em;
+  color: #5b8fb5;
+}
+
+.article-lang-notice p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.article-lang-notice-close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -2px -2px 0 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #5c7387;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.article-lang-notice-close:hover {
+  background: rgba(154, 215, 255, 0.22);
+  color: #2c4a61;
+}
+
+.article-lang-notice-close:focus-visible {
+  outline: 3px solid rgba(91, 143, 181, 0.45);
+  outline-offset: 1px;
 }
 
 .tags {

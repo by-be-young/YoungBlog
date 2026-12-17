@@ -49,3 +49,19 @@ export function formatWordCount(total, lang = 'zh') {
   const suffix = lang === 'zh' ? 'w' : 'k'
   return `${(value / unit).toFixed(1)}${suffix}`
 }
+
+/** 中文阅读速度约 400 字/分钟，构建期与运行时共用同一口径 */
+export const READING_CHARS_PER_MINUTE = 400
+
+/**
+ * 估算阅读时长（分钟，至少 1 分钟）。
+ * @param {number} wordCount
+ * @param {number} [charsPerMinute]
+ * @returns {number}
+ */
+export function estimateReadingTime(wordCount, charsPerMinute = READING_CHARS_PER_MINUTE) {
+  const count = Number(wordCount) || 0
+  const speed = Number(charsPerMinute) > 0 ? Number(charsPerMinute) : READING_CHARS_PER_MINUTE
+  if (count <= 0) return 1
+  return Math.max(1, Math.ceil(count / speed))
+}

@@ -1,22 +1,12 @@
 import { marked } from 'marked'
-import { stripFrontMatter } from './textStats.js'
+import {
+  READING_CHARS_PER_MINUTE,
+  estimateReadingTime,
+  stripFrontMatter,
+} from './textStats.js'
 import { normalizeHeadingLabel } from './headingText.js'
 
-/** 中文阅读速度约 400 字/分钟，用于构建期 readingTime 估算 */
-export const READING_CHARS_PER_MINUTE = 400
-
-/**
- * 估算阅读时长（分钟，至少 1 分钟）。
- * @param {number} wordCount
- * @param {number} [charsPerMinute]
- * @returns {number}
- */
-export function estimateReadingTime(wordCount, charsPerMinute = READING_CHARS_PER_MINUTE) {
-  const count = Number(wordCount) || 0
-  const speed = Number(charsPerMinute) > 0 ? Number(charsPerMinute) : READING_CHARS_PER_MINUTE
-  if (count <= 0) return 1
-  return Math.max(1, Math.ceil(count / speed))
-}
+export { READING_CHARS_PER_MINUTE, estimateReadingTime }
 
 /**
  * 从 Markdown 正文提取纯文本摘要（用于索引与分享描述）。

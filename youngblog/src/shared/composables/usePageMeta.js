@@ -279,7 +279,7 @@ export function applyArticleMeta(blog, options = {}) {
     publisher: { '@type': 'Person', name: siteName },
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
     url,
-    inLanguage: 'zh-CN',
+    inLanguage: blog.lang || 'zh-CN',
     license: LICENSE_URL,
     isAccessibleForFree: true,
   }

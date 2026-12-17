@@ -102,7 +102,9 @@ function buildSitemap(blogs, siteUrl) {
   for (const blog of blogs) {
     lines.push('  <url>')
     lines.push(`    <loc>${escapeXml(`${siteUrl}/#/blog/${blog.id}`)}</loc>`)
-    if (blog.date) lines.push(`    <lastmod>${escapeXml(blog.date)}</lastmod>`)
+    if (blog.updatedAt || blog.date) {
+      lines.push(`    <lastmod>${escapeXml(blog.updatedAt || blog.date)}</lastmod>`)
+    }
     lines.push('    <changefreq>monthly</changefreq>')
     lines.push('    <priority>0.7</priority>')
     lines.push('  </url>')
@@ -114,7 +116,14 @@ function buildSitemap(blogs, siteUrl) {
 
 function buildRss(blogs, siteUrl, site) {
   const sorted = sortBlogsByDateDesc(blogs).slice(0, RSS_LIMIT)
-  const lastBuildDate = sorted[0]?.date ? toRfc822(sorted[0].date) : new Date().toUTCString()
+  const latestUpdate = sorted.reduce(
+    (latest, blog) => {
+      const value = String(blog.updatedAt || blog.date || '')
+      return value > latest ? value : latest
+    },
+    '',
+  )
+  const lastBuildDate = latestUpdate ? toRfc822(latestUpdate) : new Date().toUTCString()
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
@@ -134,7 +143,8 @@ function buildRss(blogs, siteUrl, site) {
     lines.push(`      <link>${escapeXml(link)}</link>`)
     lines.push(`      <guid isPermaLink="true">${escapeXml(link)}</guid>`)
     if (blog.date) lines.push(`      <pubDate>${escapeXml(toRfc822(blog.date))}</pubDate>`)
-    if (blog.excerpt) lines.push(`      <description>${escapeXml(blog.excerpt)}</description>`)
+    const description = cleanText(blog.summary) || cleanText(blog.excerpt)
+    if (description) lines.push(`      <description>${escapeXml(description)}</description>`)
     for (const tag of Array.isArray(blog.tags) ? blog.tags : []) {
       lines.push(`      <category>${escapeXml(tag)}</category>`)
     }
@@ -179,7 +189,7 @@ function buildLlms(blogs, siteUrl, site) {
       const articleLink = `${siteUrl}/#/blog/${blog.id}`
       const rawPath = encodePath(blog.contentFile)
       const rawSuffix = rawPath ? `（[Markdown 原文](${siteUrl}/${rawPath})）` : ''
-      const excerpt = cleanText(blog.excerpt)
+      const excerpt = cleanText(blog.summary) || cleanText(blog.excerpt)
       const desc = excerpt ? `: ${escapeMarkdownText(excerpt)}` : ''
       lines.push(`- [${title}](${articleLink})${desc}${rawSuffix}`)
     }
@@ -208,6 +218,11 @@ function buildArticleMeta(blogs, siteUrl, site) {
     const published = toIsoDateTime(blog.date)
     const modified = toIsoDateTime(blog.updatedAt || blog.lastEditedDate || blog.date) || published
     const tags = Array.isArray(blog.tags) ? blog.tags.filter(Boolean) : []
+    const keywords = Array.isArray(blog.keywords) && blog.keywords.length
+      ? blog.keywords
+      : tags
+    const lang = blog.lang || site.language || 'zh-CN'
+    const locale = lang === 'en' ? 'en_US' : lang === 'ja' ? 'ja_JP' : 'zh_CN'
     const jsonLd = {
       '@context': 'https://schema.org',
       '@type': 'Article',
@@ -220,11 +235,11 @@ function buildArticleMeta(blogs, siteUrl, site) {
       publisher: { '@type': 'Person', name: site.name },
       mainEntityOfPage: { '@type': 'WebPage', '@id': url },
       url,
-      inLanguage: site.language || 'zh-CN',
+      inLanguage: lang,
       license: site.licenseUrl || '',
       isAccessibleForFree: true,
     }
-    if (tags.length) jsonLd.keywords = tags.join(', ')
+    if (keywords.length) jsonLd.keywords = keywords.join(', ')
     if (blog.category) jsonLd.articleSection = blog.category
     if (blog.series) jsonLd.isPartOf = { '@type': 'CreativeWorkSeries', name: blog.series }
     if (Number.isFinite(Number(blog.wordCount))) jsonLd.wordCount = Number(blog.wordCount)
@@ -236,7 +251,7 @@ function buildArticleMeta(blogs, siteUrl, site) {
       url,
       siteName: site.name,
       author,
-      locale: 'zh_CN',
+      locale,
       image,
       type: 'article',
       publishedTime: published,

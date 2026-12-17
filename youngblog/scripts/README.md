@@ -7,7 +7,7 @@ Node.js 脚本，负责内容索引、构建后处理、本地预览、图片优
 
 | 文件 | 命令 | 作用 | 产物 / 副作用 |
 | --- | --- | --- | --- |
-| `generate.js` | `node scripts/generate.js` | 解析 `blogs/**/*.md`，生成站点数据（含阅读时长、更新时间、摘要、关键词、h1–h2 大纲与语言） | 写 `public/data/blogs.json`、`series.json`；保证 `background-images.json`、`announcements.json` 存在 |
+| `generate.js` | `node scripts/generate.js` | 解析 `blogs/**/*.md`，生成站点数据（含阅读时长、更新时间、摘要、关键词、h1–h2 大纲、语言与可选来源字段） | 写 `public/data/blogs.json`、`series.json`；保证 `background-images.json`、`announcements.json` 存在 |
 | `postbuild.js` | `node scripts/postbuild.js` | 把 `blogs/` 复制到 `dist/blogs/` | 写 `dist/blogs/` |
 | `generate-discovery.mjs` | `npm run gen:discovery`（构建时自动执行） | 读取 `public/data/site.json` 与文章索引，生成机器可读入口文件 | 写 `dist/sitemap.xml`、`rss.xml`、`robots.txt`、`llms.txt`、`data/article-meta.json` |
 | `preview-server.mjs` | `node scripts/preview-server.mjs` | 静态预览：`dist` + 仓库根 | 启动 HTTP 服务（默认 4173） |
@@ -39,7 +39,7 @@ SITE_URL=https://example.com/YoungBlog npm run gen:discovery  # 覆盖站点地�
 ```
 
 - 读取 `public/data/site.json`（域名、名称、简介、作者、语言、许可）与 `dist/data/blogs.json`（缺失时回退 `public/data/blogs.json`）。
-- 输出到 `dist/`：`sitemap.xml`（7 个静态页 + 全部文章 Hash 地址）、`rss.xml`（最新 30 篇）、`robots.txt`、`llms.txt`（站点简介、索引与全部文章清单，附 Markdown 原文地址）、`data/article-meta.json`（按文章 ID 索引的静态元数据与 Article JSON-LD）。
+- 输出到 `dist/`：`sitemap.xml`（7 个静态页 + 全部文章 Hash 地址，`lastmod` 取 `updatedAt`）、`rss.xml`（最新 30 篇，描述优先 `summary`）、`robots.txt`、`llms.txt`（站点简介、索引与全部文章清单，描述优先 `summary`，附 Markdown 原文地址）、`data/article-meta.json`（按文章 ID 索引的静态元数据与 Article JSON-LD，`inLanguage` 取 `lang`）。
 - 已接入 `npm run build` 与 `npm run build:github`（在 `postbuild.js` 之后执行）；产物仅写入 `dist/`，不提交。
 - 站点地址优先取环境变量 `SITE_URL`，否则取 `site.json` 的 `url`。
 
@@ -73,7 +73,7 @@ node scripts/check-content.mjs --json        # 输出 JSON
 ```
 
 - 扫描 `blogs/**/*.md`，跳过 `模板/`、`.obsidian/` 等目录；围栏代码块与行内代码不参与检查。
-- 规则见脚本顶部注释 C01–C08；输出 `文件:行号` 与规则号，有 error 时退出码 1。
+- 规则见脚本顶部注释 C01–C09（C09 校验 `ai_assisted` 取值与 `verified` 日期格式）；输出 `文件:行号` 与规则号，有 error 时退出码 1。
 - 校验逻辑与 `src/shared/composables/useMarkdown.js` 对齐：习题块闭合标记、选项字母、答案字母、标题星标与 `[[#标题]]` 归一化、图片路径解析。
 - 规则调整时同步更新本文、`docs/参考/脚本参考.md` 与 `docs/智能协作/内容写作提示词.md` 第 9 节。
 
