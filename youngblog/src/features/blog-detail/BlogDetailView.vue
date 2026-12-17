@@ -34,9 +34,9 @@
               {{ formatDate(blog.date) }}
             </span>
 
-            <span v-if="blog?.lastEditedDate" class="article-meta-item">
+            <span v-if="blog?.updatedAt && blog.updatedAt !== blog.date" class="article-meta-item">
               <i class="fas fa-pencil-alt" aria-hidden="true"></i>
-              {{ formatDate(blog.lastEditedDate) }}
+              {{ formatDate(blog.updatedAt) }}
             </span>
 
             <div class="article-metrics" aria-live="polite">
@@ -338,7 +338,7 @@ async function loadBlog(id = currentBlogId.value) {
     blog.value = found
     applyArticleMeta(found, {
       title: `${found.title || i18n.get('blog_detail_fallback_title')} | YoungBlog`,
-      description: found.excerpt || i18n.get('seo_site_description'),
+      description: found.summary || found.excerpt || i18n.get('seo_site_description'),
       siteName: i18n.get('brand') || 'YoungBlog',
       author: i18n.get('seo_author'),
       locale: toOgLocale(i18n.getLang()),

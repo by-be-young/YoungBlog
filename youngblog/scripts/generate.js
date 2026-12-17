@@ -2,6 +2,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import matter from 'gray-matter';
 import { countReadableChars } from '../src/shared/utils/textStats.js';
+import {
+    detectContentLanguage,
+    estimateReadingTime,
+    extractHeadings,
+    extractSummary
+} from '../src/shared/utils/contentIndex.js';
 
 // 定义项目根目录及关键路径常量
 const ROOT = path.resolve(process.cwd());
@@ -11,6 +17,11 @@ const OUTPUT_JSON = path.join(ROOT, 'public', 'data', 'blogs.json');
 const SERIES_JSON = path.join(ROOT, 'public', 'data', 'series.json');
 const ANNOUNCEMENTS_JSON = path.join(ROOT, 'public', 'data', 'announcements.json');
 const BACKGROUND_JSON = path.join(ROOT, 'public', 'data', 'background-images.json');
+
+// 索引摘要最大长度与标题大纲层级：控制 blogs.json 体积在 150 KB 预算内
+const SUMMARY_MAX_LEN = 80;
+const INDEX_HEADING_MAX_LEVEL = 2;
+const KEYWORDS_MAX_COUNT = 8;
 
 // 学习分类的标签前缀集合，用于判断文章是否属于"学习"类别
 const LEARNING_FIRST_TAGS = new Set(['二上', '二下', '三上', '三下', '四上', '四下', '大三']);
@@ -63,6 +74,61 @@ function formatDateYYYYMMDD(date) {
     const m = String(date.getMonth() + 1).padStart(2, '0');
     const d = String(date.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
+}
+
+/**
+ * 将日期字段标准化为 YYYY-MM-DD，无效或缺失返回空字符串
+ * @param {*} value
+ * @returns {string}
+ */
+function normalizeDateText(value) {
+    const date = normalizeDate(value, null);
+    return date ? formatDateYYYYMMDD(date) : '';
+}
+
+/**
+ * 标准化 frontmatter 中的 keywords 字段
+ * @param {*} value
+ * @returns {string[]}
+ */
+function normalizeKeywordList(value) {
+    const list = Array.isArray(value)
+        ? value
+        : (typeof value === 'string' ? value.split(/[,，、;；]+/) : []);
+    return list
+        .map(item => String(item ?? '').trim())
+        .filter(Boolean);
+}
+
+/**
+ * 合并自定义关键词与目录 / 系列 / 类型派生关键词，去重并限制数量
+ * @param {string[]} customList
+ * @param {Array<string|null|undefined>} derivedList
+ * @returns {string[]}
+ */
+function buildKeywords(customList, derivedList) {
+    const seen = new Set();
+    const result = [];
+    for (const item of [...customList, ...derivedList]) {
+        const text = String(item ?? '').trim();
+        if (!text) continue;
+        const key = text.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        result.push(text);
+        if (result.length >= KEYWORDS_MAX_COUNT) break;
+    }
+    return result;
+}
+
+/**
+ * 每行一篇文章的 JSON 序列化：保留按篇阅读的便利，同时比 4 空格缩进节省约 30% 体积
+ * @param {object[]} list
+ * @returns {string}
+ */
+function serializeBlogs(list) {
+    if (!list.length) return '[]\n';
+    return `[\n${list.map(item => JSON.stringify(item)).join(',\n')}\n]\n`;
 }
 
 /**
@@ -428,14 +494,21 @@ async function main() {
         const dateObj = normalizeDate(data.date, fallbackPreservedDate);
         const date = formatDateYYYYMMDD(dateObj);
 
-        // 检测文件在上次生成后是否被修改，若修改则记录最后编辑日期
-        let lastEditedDate = null;
-        if (existingBlog) {
-            const modifiedSinceLastGenerate = previousManifestMtime
-                ? fallbackDate.getTime() > previousManifestMtime.getTime()
-                : false;
-            if (modifiedSinceLastGenerate) {
-                lastEditedDate = runDateText;
+        // 更新时间：frontmatter 优先；否则沿用上次 updatedAt / 旧 lastEditedDate；
+        // 仅在本次构建检测到文件修改时更新为构建日期，并固化到下次构建。
+        const modifiedSinceLastGenerate = existingBlog && previousManifestMtime
+            ? fallbackDate.getTime() > previousManifestMtime.getTime()
+            : false;
+        const explicitUpdatedAt = normalizeDateText(data.updated ?? data.updatedAt);
+        const previousUpdatedAt = normalizeDateText(existingBlog?.updatedAt || existingBlog?.lastEditedDate);
+        let updatedAt = explicitUpdatedAt;
+        if (!updatedAt) {
+            if (existingBlog && modifiedSinceLastGenerate) {
+                updatedAt = runDateText;
+            } else if (previousUpdatedAt) {
+                updatedAt = previousUpdatedAt;
+            } else {
+                updatedAt = date;
             }
         }
 
@@ -469,6 +542,26 @@ async function main() {
         // 构建期预算文章字数：前端详情页、资料卡和页脚直接复用，
         // 避免运行时为 100+ 篇文章重复 fetch 全文。
         const wordCount = countReadableChars(parsed.content);
+        const readingTime = estimateReadingTime(wordCount);
+        const summary =
+            (typeof data.summary === 'string' && data.summary.trim())
+                ? data.summary.trim()
+                : (typeof data.description === 'string' && data.description.trim())
+                    ? data.description.trim()
+                    : extractSummary(parsed.content, SUMMARY_MAX_LEN) || excerpt;
+        const keywords = buildKeywords(normalizeKeywordList(data.keywords), [
+            ...tags,
+            series,
+            type
+        ]);
+        const headings = extractHeadings(parsed.content, { maxLevel: INDEX_HEADING_MAX_LEVEL })
+            .map(({ level, text }) => [level, text]);
+        const customLang = (typeof data.lang === 'string' && data.lang.trim())
+            ? data.lang.trim()
+            : (typeof data.language === 'string' && data.language.trim())
+                ? data.language.trim()
+                : '';
+        const lang = customLang || detectContentLanguage(parsed.content, 'zh-CN');
 
         // 构建博客文章数据对象
         const blogItem = {
@@ -485,13 +578,14 @@ async function main() {
             chapter: chapter || null,
             contentFile: relFromRoot,
             recommended,
-            wordCount
+            wordCount,
+            readingTime,
+            updatedAt,
+            summary,
+            keywords,
+            headings,
+            lang
         };
-
-        // 如果文件在上次生成后被修改，记录最后编辑日期
-        if (lastEditedDate) {
-            blogItem.lastEditedDate = lastEditedDate;
-        }
 
         blogs.push(blogItem);
     }
@@ -501,7 +595,7 @@ async function main() {
 
     // 步骤 7：写入博客文章 JSON 文件
     await fs.mkdir(path.dirname(OUTPUT_JSON), { recursive: true });
-    await fs.writeFile(OUTPUT_JSON, JSON.stringify(blogs, null, 4) + '\n', 'utf8');
+    await fs.writeFile(OUTPUT_JSON, serializeBlogs(blogs), 'utf8');
 
     // 步骤 8：构建系列数据（按系列名称分组文章）
     const seriesMap = new Map();

@@ -204,9 +204,9 @@ function buildArticleMeta(blogs, siteUrl, site) {
     const url = `${siteUrl}/#/blog/${blog.id}`
     const imagePath = String(blog.image || 'assets/images/blog_bg.webp').replace(/^\/+/, '')
     const image = imagePath ? `${siteUrl}/${imagePath}` : defaultImage
-    const description = cleanText(blog.excerpt) || cleanText(site.description)
+    const description = cleanText(blog.summary) || cleanText(blog.excerpt) || cleanText(site.description)
     const published = toIsoDateTime(blog.date)
-    const modified = toIsoDateTime(blog.lastEditedDate || blog.date) || published
+    const modified = toIsoDateTime(blog.updatedAt || blog.lastEditedDate || blog.date) || published
     const tags = Array.isArray(blog.tags) ? blog.tags.filter(Boolean) : []
     const jsonLd = {
       '@context': 'https://schema.org',

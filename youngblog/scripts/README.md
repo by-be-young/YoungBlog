@@ -7,7 +7,7 @@ Node.js 脚本，负责内容索引、构建后处理、本地预览、图片优
 
 | 文件 | 命令 | 作用 | 产物 / 副作用 |
 | --- | --- | --- | --- |
-| `generate.js` | `node scripts/generate.js` | 解析 `blogs/**/*.md`，生成站点数据 | 写 `public/data/blogs.json`、`series.json`；保证 `background-images.json`、`announcements.json` 存在 |
+| `generate.js` | `node scripts/generate.js` | 解析 `blogs/**/*.md`，生成站点数据（含阅读时长、更新时间、摘要、关键词、h1–h2 大纲与语言） | 写 `public/data/blogs.json`、`series.json`；保证 `background-images.json`、`announcements.json` 存在 |
 | `postbuild.js` | `node scripts/postbuild.js` | 把 `blogs/` 复制到 `dist/blogs/` | 写 `dist/blogs/` |
 | `generate-discovery.mjs` | `npm run gen:discovery`（构建时自动执行） | 读取 `public/data/site.json` 与文章索引，生成机器可读入口文件 | 写 `dist/sitemap.xml`、`rss.xml`、`robots.txt`、`llms.txt`、`data/article-meta.json` |
 | `preview-server.mjs` | `node scripts/preview-server.mjs` | 静态预览：`dist` + 仓库根 | 启动 HTTP 服务（默认 4173） |

@@ -262,9 +262,9 @@ export function applyArticleMeta(blog, options = {}) {
 
   const url = currentPageUrl(`/blog/${blog.id}`)
   const image = toAbsoluteUrl(blog.image || DEFAULT_IMAGE_PATH)
-  const desc = description || blog.excerpt || fallbackDescription || ''
+  const desc = description || blog.summary || blog.excerpt || fallbackDescription || ''
   const published = toIsoDateTime(blog.date)
-  const modified = toIsoDateTime(blog.lastEditedDate || blog.updatedAt || blog.date)
+  const modified = toIsoDateTime(blog.updatedAt || blog.lastEditedDate || blog.date)
   const tags = Array.isArray(blog.tags) ? blog.tags.filter(Boolean) : []
 
   const jsonLd = {

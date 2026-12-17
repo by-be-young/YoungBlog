@@ -10,34 +10,14 @@
  * 有状态的 DOM 读取、事件绑定与展开逻辑在 `useBlogToc.js`。
  */
 
-/** 标题末尾的「星标」标记：`【!】`、`[!]`、`［!］`（全角/半角感叹号均可） */
-export const STAR_MARKER_RE = /(?:【\s*[!！]\s*】|\[\s*[!！]\s*\]|［\s*[!！]\s*］)\s*$/u
+// test-toc.mjs 直接用 Node 导入本文件，不能解析 Vite 的 `@` 别名，此处使用相对路径
+import {
+  STAR_MARKER_RE,
+  collapseHeadingWhitespace as collapseWhitespace,
+  normalizeHeadingLabel,
+} from '../../../shared/utils/headingText.js'
 
-/** 只有标记、没有文字的标题仍然保留一个兜底文本 */
-const FALLBACK_TEXT = '未命名标题' // i18n-ignore: 纯函数模型兜底文本
-
-function collapseWhitespace(value) {
-  return String(value ?? '')
-    .replace(/\u00a0/g, ' ')
-    .replace(/[ \t\r\n]+/g, ' ')
-    .trim()
-}
-
-/**
- * 解析标题文字：去掉末尾星标，并标记是否带星。
- * @param {string} raw 原始标题文字
- * @param {boolean} explicitStar 渲染阶段已确认的星标（`data-star-marked`）
- * @returns {{ text: string, star: boolean }}
- */
-export function normalizeHeadingLabel(raw, explicitStar = false) {
-  const clean = collapseWhitespace(raw)
-  const marked = STAR_MARKER_RE.test(clean)
-  const text = marked ? collapseWhitespace(clean.replace(STAR_MARKER_RE, '')) : clean
-  return {
-    text: text || clean || FALLBACK_TEXT,
-    star: Boolean(explicitStar) || marked,
-  }
-}
+export { STAR_MARKER_RE, normalizeHeadingLabel }
 
 function normalizeId(raw, level, index, usedIds) {
   const base = collapseWhitespace(raw) || `toc-auto-h${level}-${index}`

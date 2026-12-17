@@ -7,6 +7,9 @@
 | `url.js` | `resolveUrl(path)` | 拼接 `BASE_URL`，跳过外链 / data / blob |
 | `highlight.js` | 默认导出 hljs | 配置 highlight.js 的语言与别名 |
 | `announcement.js` | `parseAnnouncement(message)`、`isRecentAnnouncement(dateStr, days)` | 把公告纯文本按既有书写习惯还原为标题 / 章节 / 分组 / 列表 / 寄语结构 |
+| `textStats.js` | `stripFrontMatter`、`countReadableChars`、`formatWordCount` | 字数与可读字符统计口径 |
+| `headingText.js` | `STAR_MARKER_RE`、`collapseHeadingWhitespace`、`normalizeHeadingLabel` | 标题星标与空白规范化，运行时目录与构建期索引共用 |
+| `contentIndex.js` | `estimateReadingTime`、`extractSummary`、`extractHeadings`、`detectContentLanguage` | 构建期内容索引字段计算（阅读时长 / 摘要 / 标题大纲 / 语言） |
 
 ## `resolveUrl` 规则
 
