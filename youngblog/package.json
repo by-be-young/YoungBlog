@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/generate.js && vite build && node scripts/postbuild.js",
-    "build:github": "node scripts/generate.js && vite build --mode github && node scripts/postbuild.js",
+    "build": "node scripts/generate.js && vite build && node scripts/postbuild.js && node scripts/generate-discovery.mjs",
+    "build:github": "node scripts/generate.js && vite build --mode github && node scripts/postbuild.js && node scripts/generate-discovery.mjs",
+    "gen:discovery": "node scripts/generate-discovery.mjs",
     "preview": "vite preview",
     "optimize:images": "node scripts/optimize-images.mjs",
     "check:images": "node scripts/compare-image-quality.mjs",

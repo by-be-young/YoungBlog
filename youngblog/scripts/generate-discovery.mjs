@@ -1,0 +1,244 @@
+/**
+ * 构建期生成机器可读的站点入口文件（M-01）：
+ * - dist/sitemap.xml：站点静态页 + 全部文章（Hash 路由地址）
+ * - dist/rss.xml：最新 30 篇文章的 RSS 2.0 订阅
+ * - dist/robots.txt：允许抓取并声明 sitemap 地址
+ * - dist/llms.txt：站点简介、索引与文章清单（含 Markdown 原文地址）
+ *
+ * 站点名称、简介、域名读取 public/data/site.json；可用环境变量 SITE_URL 覆盖域名，
+ * 供 GitHub Pages 子路径等另一套部署地址使用。产物只写入 dist/，不进入源码。
+ */
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const ROOT = resolve(__dirname, '..')
+const SITE_FILE = join(ROOT, 'public', 'data', 'site.json')
+const DIST_DIR = join(ROOT, 'dist')
+const DIST_BLOGS = join(DIST_DIR, 'data', 'blogs.json')
+const PUBLIC_BLOGS = join(ROOT, 'public', 'data', 'blogs.json')
+
+const RSS_LIMIT = 30
+
+const STATIC_PAGES = [
+  { path: '/', changefreq: 'weekly', priority: '1.0' },
+  { path: '/#/archive', changefreq: 'weekly', priority: '0.8' },
+  { path: '/#/categories', changefreq: 'weekly', priority: '0.8' },
+  { path: '/#/series', changefreq: 'weekly', priority: '0.8' },
+  { path: '/#/quick-links', changefreq: 'monthly', priority: '0.5' },
+  { path: '/#/about', changefreq: 'monthly', priority: '0.4' },
+  { path: '/#/announcements', changefreq: 'weekly', priority: '0.5' },
+]
+
+function readJson(file) {
+  return JSON.parse(readFileSync(file, 'utf8'))
+}
+
+function escapeXml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => {
+    switch (char) {
+      case '&':
+        return '&amp;'
+      case '<':
+        return '&lt;'
+      case '>':
+        return '&gt;'
+      case '"':
+        return '&quot;'
+      case "'":
+        return '&apos;'
+      default:
+        return char
+    }
+  })
+}
+
+function cleanText(value) {
+  return String(value ?? '').replace(/\s+/g, ' ').trim()
+}
+
+function escapeMarkdownText(value) {
+  return cleanText(value).replace(/([\\[\]])/g, '\\$1')
+}
+
+function encodePath(filePath) {
+  return String(filePath || '')
+    .split('/')
+    .filter(Boolean)
+    .map((segment) => encodeURIComponent(segment))
+    .join('/')
+}
+
+function toRfc822(dateStr) {
+  const date = new Date(`${dateStr}T00:00:00+08:00`)
+  if (Number.isNaN(date.getTime())) return new Date().toUTCString()
+  return date.toUTCString()
+}
+
+function sortBlogsByDateDesc(blogs) {
+  return [...blogs].sort((a, b) => {
+    const da = new Date(a?.date || 0).getTime()
+    const db = new Date(b?.date || 0).getTime()
+    return db - da
+  })
+}
+
+function buildSitemap(blogs, siteUrl) {
+  const lines = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+  ]
+
+  for (const page of STATIC_PAGES) {
+    lines.push('  <url>')
+    lines.push(`    <loc>${escapeXml(`${siteUrl}${page.path}`)}</loc>`)
+    lines.push(`    <changefreq>${page.changefreq}</changefreq>`)
+    lines.push(`    <priority>${page.priority}</priority>`)
+    lines.push('  </url>')
+  }
+
+  for (const blog of blogs) {
+    lines.push('  <url>')
+    lines.push(`    <loc>${escapeXml(`${siteUrl}/#/blog/${blog.id}`)}</loc>`)
+    if (blog.date) lines.push(`    <lastmod>${escapeXml(blog.date)}</lastmod>`)
+    lines.push('    <changefreq>monthly</changefreq>')
+    lines.push('    <priority>0.7</priority>')
+    lines.push('  </url>')
+  }
+
+  lines.push('</urlset>', '')
+  return lines.join('\n')
+}
+
+function buildRss(blogs, siteUrl, site) {
+  const sorted = sortBlogsByDateDesc(blogs).slice(0, RSS_LIMIT)
+  const lastBuildDate = sorted[0]?.date ? toRfc822(sorted[0].date) : new Date().toUTCString()
+  const lines = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+    '  <channel>',
+    `    <title>${escapeXml(site.name)}</title>`,
+    `    <link>${escapeXml(`${siteUrl}/`)}</link>`,
+    `    <description>${escapeXml(site.description)}</description>`,
+    `    <language>${escapeXml(site.language || 'zh-CN')}</language>`,
+    `    <lastBuildDate>${escapeXml(lastBuildDate)}</lastBuildDate>`,
+    `    <atom:link href="${escapeXml(`${siteUrl}/rss.xml`)}" rel="self" type="application/rss+xml" />`,
+  ]
+
+  for (const blog of sorted) {
+    const link = `${siteUrl}/#/blog/${blog.id}`
+    lines.push('    <item>')
+    lines.push(`      <title>${escapeXml(blog.title)}</title>`)
+    lines.push(`      <link>${escapeXml(link)}</link>`)
+    lines.push(`      <guid isPermaLink="true">${escapeXml(link)}</guid>`)
+    if (blog.date) lines.push(`      <pubDate>${escapeXml(toRfc822(blog.date))}</pubDate>`)
+    if (blog.excerpt) lines.push(`      <description>${escapeXml(blog.excerpt)}</description>`)
+    for (const tag of Array.isArray(blog.tags) ? blog.tags : []) {
+      lines.push(`      <category>${escapeXml(tag)}</category>`)
+    }
+    lines.push('    </item>')
+  }
+
+  lines.push('  </channel>', '</rss>', '')
+  return lines.join('\n')
+}
+
+function buildRobots(siteUrl) {
+  return ['User-agent: *', 'Allow: /', '', `Sitemap: ${siteUrl}/sitemap.xml`, ''].join('\n')
+}
+
+function buildLlms(blogs, siteUrl, site) {
+  const lines = [
+    `# ${cleanText(site.name)}`,
+    '',
+    `> ${cleanText(site.description)}`,
+    '',
+    `- 站点：${siteUrl}/`,
+    `- 作者：${cleanText(site.author)}`,
+    `- 语言：${cleanText(site.language || 'zh-CN')}`,
+    `- 文章索引（JSON）：${siteUrl}/data/blogs.json`,
+    `- 订阅（RSS）：${siteUrl}/rss.xml`,
+    `- 站点地图：${siteUrl}/sitemap.xml`,
+    `- Markdown 原文目录：${siteUrl}/blogs/`,
+    `- 许可：${cleanText(site.license)}（${site.licenseUrl}）`,
+  ]
+
+  const groups = new Map()
+  for (const blog of blogs) {
+    const key = cleanText(blog.category) || '文章'
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(blog)
+  }
+
+  for (const [category, items] of groups) {
+    lines.push('', `## ${category}`, '')
+    for (const blog of items) {
+      const title = escapeMarkdownText(blog.title)
+      const articleLink = `${siteUrl}/#/blog/${blog.id}`
+      const rawPath = encodePath(blog.contentFile)
+      const rawSuffix = rawPath ? `（[Markdown 原文](${siteUrl}/${rawPath})）` : ''
+      const excerpt = cleanText(blog.excerpt)
+      const desc = excerpt ? `: ${escapeMarkdownText(excerpt)}` : ''
+      lines.push(`- [${title}](${articleLink})${desc}${rawSuffix}`)
+    }
+  }
+
+  lines.push('')
+  return lines.join('\n')
+}
+
+function main() {
+  const siteFile = existsSync(SITE_FILE) ? SITE_FILE : null
+  if (!siteFile) {
+    console.error(`[discovery] 缺少站点配置: ${SITE_FILE}`)
+    process.exitCode = 1
+    return
+  }
+
+  const site = readJson(siteFile)
+  const rawSiteUrl = process.env.SITE_URL || site.url || ''
+  const siteUrl = String(rawSiteUrl).trim().replace(/\/+$/, '')
+  if (!/^https?:\/\/[^/]+/i.test(siteUrl)) {
+    console.error(`[discovery] 站点地址无效: ${rawSiteUrl || '(空)'}`)
+    process.exitCode = 1
+    return
+  }
+
+  const blogsFile = existsSync(DIST_BLOGS) ? DIST_BLOGS : PUBLIC_BLOGS
+  if (!existsSync(blogsFile)) {
+    console.error(`[discovery] 缺少文章索引: ${blogsFile}`)
+    process.exitCode = 1
+    return
+  }
+
+  const blogs = readJson(blogsFile)
+  if (!Array.isArray(blogs)) {
+    console.error(`[discovery] 文章索引格式错误: ${blogsFile}`)
+    process.exitCode = 1
+    return
+  }
+
+  mkdirSync(DIST_DIR, { recursive: true })
+  const outputs = [
+    ['sitemap.xml', buildSitemap(blogs, siteUrl)],
+    ['rss.xml', buildRss(blogs, siteUrl, site)],
+    ['robots.txt', buildRobots(siteUrl)],
+    ['llms.txt', buildLlms(blogs, siteUrl, site)],
+  ]
+
+  for (const [name, content] of outputs) {
+    const target = join(DIST_DIR, name)
+    writeFileSync(target, content, 'utf8')
+    if (!existsSync(target) || statSync(target).size === 0) {
+      console.error(`[discovery] 产物写入失败: ${target}`)
+      process.exitCode = 1
+      return
+    }
+  }
+
+  console.log(`[discovery] 站点地址: ${siteUrl}`)
+  console.log(`[discovery] 已生成 sitemap.xml、rss.xml、robots.txt、llms.txt（文章 ${blogs.length} 篇）`)
+}
+
+main()

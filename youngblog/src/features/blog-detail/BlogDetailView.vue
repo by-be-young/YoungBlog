@@ -320,7 +320,7 @@ async function loadBlog(id = currentBlogId.value) {
   resetArticleState()
 
   if (!id) {
-    router.replace('/')
+    router.replace({ name: 'NotFound' })
     return
   }
 
@@ -330,7 +330,7 @@ async function loadBlog(id = currentBlogId.value) {
 
     const found = blogStore.getBlogById(id)
     if (!found) {
-      router.replace('/')
+      router.replace({ name: 'NotFound', query: { from: `/blog/${id}` } })
       return
     }
 

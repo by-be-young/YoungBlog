@@ -59,13 +59,21 @@ const routes = [
       if (id) {
         return { path: `/blog/${id}` }
       }
-      return { path: '/' }
+      return { name: 'NotFound' }
     }
   },
-  // 404 重定向
+  // 无效文章与未知路径：展示 404 视图，不再静默回首页
+  {
+    path: '/404',
+    name: 'NotFound',
+    component: () => import('../features/not-found/NotFoundView.vue'),
+    meta: { titleKey: 'not_found_title' }
+  },
   {
     path: '/:pathMatch(.*)*',
-    redirect: '/'
+    name: 'NotFoundCatchAll',
+    component: () => import('../features/not-found/NotFoundView.vue'),
+    meta: { titleKey: 'not_found_title' }
   }
 ]
 

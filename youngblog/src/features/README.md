@@ -24,6 +24,7 @@ features/<feature>/
 | `about` | `/about` | `AboutView.vue` | 关于页，按语言加载 Markdown |
 | `announcements` | `/announcements` | `AnnouncementsView.vue` | 公告列表 |
 | `quick-links` | `/quick-links` | `QuickLinksView.vue` | 友链 / 工具卡片与分类滚轮 |
+| `not-found` | `/404`、`/:pathMatch(.*)*` | `NotFoundView.vue` | 未知路由与无效文章链接的 404 落地页 |
 
 ## 新增功能域
 

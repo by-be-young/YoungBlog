@@ -61,6 +61,7 @@ npm run build:github  # GitHub Pages 子路径（base=/YoungBlog/）
 | `npm run build` | 生成内容数据并构建生产包到 `dist/` |
 | `npm run build:github` | 以 `/YoungBlog/` 为 base 构建（GitHub Pages） |
 | `npm run preview` | Vite 预览构建产物 |
+| `npm run gen:discovery` | 构建后单独重跑，生成 `dist/` 下的 `sitemap.xml`、`rss.xml`、`robots.txt`、`llms.txt`（`npm run build` 已包含） |
 | `node scripts/preview-server.mjs` | 同时提供 `dist/` 与仓库根目录的静态服务器（可访问 `blogs/*.md`） |
 | `npm run optimize:images` | 按清单生成 WebP 变体（不删除原图） |
 | `npm run check:images` | 对比原图与 WebP 的 PSNR / MAE / MaxDiff |
