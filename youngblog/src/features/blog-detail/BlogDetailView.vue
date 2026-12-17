@@ -152,6 +152,7 @@ import { useBlogStore } from '@/shared/stores/blogStore'
 import { useI18nStore } from '@/shared/stores/i18nStore'
 import { useSettingsStore } from '@/shared/stores/settingsStore'
 import { useMarkdown } from '@/shared/composables/useMarkdown'
+import { applyArticleMeta, toOgLocale } from '@/shared/composables/usePageMeta'
 import { resolveUrl } from '@/shared/utils/url'
 import { countReadableChars } from '@/shared/utils/textStats'
 
@@ -335,7 +336,14 @@ async function loadBlog(id = currentBlogId.value) {
     }
 
     blog.value = found
-    document.title = `${found.title || i18n.get('blog_detail_fallback_title')} | YoungBlog`
+    applyArticleMeta(found, {
+      title: `${found.title || i18n.get('blog_detail_fallback_title')} | YoungBlog`,
+      description: found.excerpt || i18n.get('seo_site_description'),
+      siteName: i18n.get('brand') || 'YoungBlog',
+      author: i18n.get('seo_author'),
+      locale: toOgLocale(i18n.getLang()),
+      fallbackDescription: i18n.get('seo_site_description'),
+    })
     computeNavigation(found)
 
     if (Number.isFinite(found.wordCount)) {

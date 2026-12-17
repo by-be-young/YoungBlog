@@ -4,6 +4,7 @@
  * - dist/rss.xml：最新 30 篇文章的 RSS 2.0 订阅
  * - dist/robots.txt：允许抓取并声明 sitemap 地址
  * - dist/llms.txt：站点简介、索引与文章清单（含 Markdown 原文地址）
+ * - dist/data/article-meta.json：每篇文章的静态元数据（标题、描述、地址、分享图与 Article JSON-LD）
  *
  * 站点名称、简介、域名读取 public/data/site.json；可用环境变量 SITE_URL 覆盖域名，
  * 供 GitHub Pages 子路径等另一套部署地址使用。产物只写入 dist/，不进入源码。
@@ -188,6 +189,67 @@ function buildLlms(blogs, siteUrl, site) {
   return lines.join('\n')
 }
 
+function toIsoDateTime(value) {
+  const text = String(value || '').trim()
+  if (!text) return ''
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T00:00:00+08:00` : text
+}
+
+function buildArticleMeta(blogs, siteUrl, site) {
+  const defaultImage = `${siteUrl}/assets/images/blog_bg.webp`
+  const author = site.author || site.name
+  const map = {}
+
+  for (const blog of blogs) {
+    const url = `${siteUrl}/#/blog/${blog.id}`
+    const imagePath = String(blog.image || 'assets/images/blog_bg.webp').replace(/^\/+/, '')
+    const image = imagePath ? `${siteUrl}/${imagePath}` : defaultImage
+    const description = cleanText(blog.excerpt) || cleanText(site.description)
+    const published = toIsoDateTime(blog.date)
+    const modified = toIsoDateTime(blog.lastEditedDate || blog.date) || published
+    const tags = Array.isArray(blog.tags) ? blog.tags.filter(Boolean) : []
+    const jsonLd = {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: cleanText(blog.title),
+      description,
+      image: [image],
+      datePublished: published,
+      dateModified: modified,
+      author: { '@type': 'Person', name: author },
+      publisher: { '@type': 'Person', name: site.name },
+      mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+      url,
+      inLanguage: site.language || 'zh-CN',
+      license: site.licenseUrl || '',
+      isAccessibleForFree: true,
+    }
+    if (tags.length) jsonLd.keywords = tags.join(', ')
+    if (blog.category) jsonLd.articleSection = blog.category
+    if (blog.series) jsonLd.isPartOf = { '@type': 'CreativeWorkSeries', name: blog.series }
+    if (Number.isFinite(Number(blog.wordCount))) jsonLd.wordCount = Number(blog.wordCount)
+
+    map[String(blog.id)] = {
+      id: blog.id,
+      title: cleanText(blog.title),
+      description,
+      url,
+      siteName: site.name,
+      author,
+      locale: 'zh_CN',
+      image,
+      type: 'article',
+      publishedTime: published,
+      modifiedTime: modified,
+      section: blog.category || '',
+      tags,
+      jsonLd,
+    }
+  }
+
+  return `${JSON.stringify(map, null, 2)}\n`
+}
+
 function main() {
   const siteFile = existsSync(SITE_FILE) ? SITE_FILE : null
   if (!siteFile) {
@@ -225,10 +287,12 @@ function main() {
     ['rss.xml', buildRss(blogs, siteUrl, site)],
     ['robots.txt', buildRobots(siteUrl)],
     ['llms.txt', buildLlms(blogs, siteUrl, site)],
+    [join('data', 'article-meta.json'), buildArticleMeta(blogs, siteUrl, site)],
   ]
 
   for (const [name, content] of outputs) {
     const target = join(DIST_DIR, name)
+    mkdirSync(dirname(target), { recursive: true })
     writeFileSync(target, content, 'utf8')
     if (!existsSync(target) || statSync(target).size === 0) {
       console.error(`[discovery] 产物写入失败: ${target}`)
@@ -238,7 +302,9 @@ function main() {
   }
 
   console.log(`[discovery] 站点地址: ${siteUrl}`)
-  console.log(`[discovery] 已生成 sitemap.xml、rss.xml、robots.txt、llms.txt（文章 ${blogs.length} 篇）`)
+  console.log(
+    `[discovery] 已生成 sitemap.xml、rss.xml、robots.txt、llms.txt、data/article-meta.json（文章 ${blogs.length} 篇）`
+  )
 }
 
 main()

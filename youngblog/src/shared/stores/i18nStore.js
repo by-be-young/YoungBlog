@@ -322,6 +322,8 @@ const translations = {
         not_found_home: '返回首页',
         not_found_search: '搜索文章',
         not_found_recent: '最近更新',
+        seo_site_description: '白恙的个人博客，记录计算机课程学习笔记、实验报告、编译原理复习与生活随笔。',
+        seo_author: '白恙',
     },
     en: {
         brand: "Young's Escape Journey",
@@ -630,6 +632,8 @@ const translations = {
         not_found_home: 'Back to home',
         not_found_search: 'Search articles',
         not_found_recent: 'Recently updated',
+        seo_site_description: 'Baiyang’s personal blog: computer science study notes, lab reports, compiler theory reviews, and everyday essays.',
+        seo_author: 'Baiyang',
     },
     ja: {
         brand: '白恙の逃避行',
@@ -938,14 +942,22 @@ const translations = {
         not_found_home: 'ホームへ戻る',
         not_found_search: '記事を検索',
         not_found_recent: '最近の更新',
+        seo_site_description: '白恙の個人ブログ。コンピュータの授業ノート、実験レポート、コンパイラ理論の復習、日々の随筆を記録しています。',
+        seo_author: '白恙',
     },
+}
+
+const HTML_LANG_MAP = {
+    zh: 'zh-CN',
+    en: 'en',
+    ja: 'ja',
 }
 
 export const useI18nStore = defineStore('i18n', () => {
     const lang = ref(localStorage.getItem('site_language') || 'zh')
 
     if (typeof document !== 'undefined') {
-        document.documentElement.lang = lang.value
+        document.documentElement.lang = HTML_LANG_MAP[lang.value] || lang.value
     }
 
     // 核心：响应式翻译对象 - 所有模板中使用这个
@@ -974,7 +986,7 @@ export const useI18nStore = defineStore('i18n', () => {
         if (translations[newLang]) {
             lang.value = newLang
             localStorage.setItem('site_language', newLang)
-            document.documentElement.lang = newLang
+            document.documentElement.lang = HTML_LANG_MAP[newLang] || newLang
             window.dispatchEvent(new CustomEvent('site:languageChanged', { detail: { lang: newLang } }))
         }
     }

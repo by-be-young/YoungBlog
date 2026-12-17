@@ -13,6 +13,7 @@
 | `useEntryLoader.js` | 入场阶段权重、图片预载、默认背景图 | 网络请求、rAF 进度 |
 | `useSettings.js` | 把 Store 设置应用到文章 DOM | 修改类名与样式 |
 | `useSeries.js` | 从 `blogStore` 派生系列 / 章节结构 | 无（纯计算） |
+| `usePageMeta.js` | 页面标题、description、canonical、Open Graph / Twitter 卡片与 JSON-LD | 读写 `document.head` |
 
 ## 约定
 

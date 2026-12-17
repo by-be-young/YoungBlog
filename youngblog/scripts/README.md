@@ -9,7 +9,7 @@ Node.js 脚本，负责内容索引、构建后处理、本地预览、图片优
 | --- | --- | --- | --- |
 | `generate.js` | `node scripts/generate.js` | 解析 `blogs/**/*.md`，生成站点数据 | 写 `public/data/blogs.json`、`series.json`；保证 `background-images.json`、`announcements.json` 存在 |
 | `postbuild.js` | `node scripts/postbuild.js` | 把 `blogs/` 复制到 `dist/blogs/` | 写 `dist/blogs/` |
-| `generate-discovery.mjs` | `npm run gen:discovery`（构建时自动执行） | 读取 `public/data/site.json` 与文章索引，生成机器可读入口文件 | 写 `dist/sitemap.xml`、`rss.xml`、`robots.txt`、`llms.txt` |
+| `generate-discovery.mjs` | `npm run gen:discovery`（构建时自动执行） | 读取 `public/data/site.json` 与文章索引，生成机器可读入口文件 | 写 `dist/sitemap.xml`、`rss.xml`、`robots.txt`、`llms.txt`、`data/article-meta.json` |
 | `preview-server.mjs` | `node scripts/preview-server.mjs` | 静态预览：`dist` + 仓库根 | 启动 HTTP 服务（默认 4173） |
 | `optimize-images.mjs` | `npm run optimize:images` | 按 `MANIFEST` 生成 WebP 变体 | 在图片旁写 `.webp`，不删原图 |
 | `compare-image-quality.mjs` | `npm run check:images` | 对比原图与 WebP 的 PSNR / MAE | 只读，输出指标 |
@@ -39,7 +39,7 @@ SITE_URL=https://example.com/YoungBlog npm run gen:discovery  # 覆盖站点地�
 ```
 
 - 读取 `public/data/site.json`（域名、名称、简介、作者、语言、许可）与 `dist/data/blogs.json`（缺失时回退 `public/data/blogs.json`）。
-- 输出到 `dist/`：`sitemap.xml`（7 个静态页 + 全部文章 Hash 地址）、`rss.xml`（最新 30 篇）、`robots.txt`、`llms.txt`（站点简介、索引与全部文章清单，附 Markdown 原文地址）。
+- 输出到 `dist/`：`sitemap.xml`（7 个静态页 + 全部文章 Hash 地址）、`rss.xml`（最新 30 篇）、`robots.txt`、`llms.txt`（站点简介、索引与全部文章清单，附 Markdown 原文地址）、`data/article-meta.json`（按文章 ID 索引的静态元数据与 Article JSON-LD）。
 - 已接入 `npm run build` 与 `npm run build:github`（在 `postbuild.js` 之后执行）；产物仅写入 `dist/`，不提交。
 - 站点地址优先取环境变量 `SITE_URL`，否则取 `site.json` 的 `url`。
 

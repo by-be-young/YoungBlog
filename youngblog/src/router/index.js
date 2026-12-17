@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { useI18nStore } from '@/shared/stores/i18nStore'
+import { applySitePageMeta, currentPageUrl, toOgLocale } from '@/shared/composables/usePageMeta'
 
 const routes = [
   {
@@ -91,28 +92,48 @@ const router = createRouter({
   }
 })
 
-// 全局前置守卫：按当前语言设置页面标题
-function applyDocumentTitle(to) {
+// 全局前置守卫：按当前语言设置页面标题与站点级元数据
+function applyRouteMeta(to) {
+  if (typeof document === 'undefined') return
   const key = to?.meta?.titleKey
   let title = ''
-  if (key) {
-    try {
-      const i18n = useI18nStore()
-      title = i18n.currentTranslations[key] || ''
-    } catch {
-      title = ''
-    }
+  let siteName = 'YoungBlog'
+  let description = ''
+  let author = ''
+  let locale = toOgLocale('zh')
+  try {
+    const i18n = useI18nStore()
+    if (key) title = i18n.currentTranslations[key] || ''
+    siteName = i18n.currentTranslations.brand || siteName
+    description = i18n.get('seo_site_description')
+    author = i18n.get('seo_author')
+    locale = toOgLocale(i18n.getLang())
+  } catch {
+    title = ''
   }
-  document.title = title ? `${title} | YoungBlog` : 'YoungBlog'
+  const pageTitle = title ? `${title} | YoungBlog` : 'YoungBlog'
+  const noindex = to?.name === 'NotFound' || to?.name === 'NotFoundCatchAll'
+  applySitePageMeta({
+    title: pageTitle,
+    description,
+    url: currentPageUrl(to?.path || '/'),
+    siteName,
+    author,
+    locale,
+    noindex,
+  })
 }
 
 router.beforeEach((to) => {
-  applyDocumentTitle(to)
+  applyRouteMeta(to)
 })
 
 if (typeof window !== 'undefined') {
   window.addEventListener('site:languageChanged', () => {
-    applyDocumentTitle(router.currentRoute.value)
+    const current = router.currentRoute.value
+    // 文章详情页的标题、描述与 JSON-LD 由文章数据决定，不随界面语言重置
+    if (current.name === 'BlogDetail') return
+    applyRouteMeta(current)
   })
 }
 
