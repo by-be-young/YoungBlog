@@ -6,10 +6,69 @@ import { ref } from 'vue'
 import { useI18nStore } from '@/shared/stores/i18nStore'
 import { useMermaid } from './useMermaid'
 
+/** 习题作答状态存储前缀与版本 */
+const PRACTICE_STORAGE_PREFIX = 'yb-practice:'
+const PRACTICE_STORAGE_VERSION = 1
+
 export function useAnswer() {
     const i18n = useI18nStore()
     const { render: renderMermaid } = useMermaid()
     const taskStats = ref({ total: 0, answered: 0, correct: 0 })
+    let practiceRoot = null
+    let practiceStorageKey = ''
+
+    /** 读取当前文章的作答记录 */
+    function readPracticeTasks() {
+        if (!practiceStorageKey) return {}
+        try {
+            if (typeof localStorage === 'undefined') return {}
+            const raw = localStorage.getItem(PRACTICE_STORAGE_PREFIX + practiceStorageKey)
+            if (!raw) return {}
+            const data = JSON.parse(raw)
+            if (
+                !data ||
+                data.version !== PRACTICE_STORAGE_VERSION ||
+                !data.tasks ||
+                typeof data.tasks !== 'object'
+            ) {
+                return {}
+            }
+            return data.tasks
+        } catch {
+            return {}
+        }
+    }
+
+    /** 写入当前文章的作答记录；没有记录时移除键 */
+    function writePracticeTasks(tasks) {
+        if (!practiceStorageKey) return
+        try {
+            if (typeof localStorage === 'undefined') return
+            const storageKey = PRACTICE_STORAGE_PREFIX + practiceStorageKey
+            if (!tasks || !Object.keys(tasks).length) {
+                localStorage.removeItem(storageKey)
+                return
+            }
+            localStorage.setItem(
+                storageKey,
+                JSON.stringify({ version: PRACTICE_STORAGE_VERSION, tasks }),
+            )
+        } catch {
+            /* 隐私模式 / 配额不足时静默降级为会话内状态 */
+        }
+    }
+
+    function getTaskKey(task) {
+        return task?.dataset?.practiceKey || ''
+    }
+
+    function saveTaskState(task, entry) {
+        const key = getTaskKey(task)
+        if (!key || !practiceStorageKey) return
+        const tasks = readPracticeTasks()
+        tasks[key] = entry
+        writePracticeTasks(tasks)
+    }
 
     /**
      * 锁定选项组（提交后禁止再选）
@@ -240,6 +299,234 @@ export function useAnswer() {
         typeEl.classList.toggle('is-multi', labelKey === 'multi_choice_label')
     }
 
+    function getTaskOptionButtons(task) {
+        return task ? Array.from(task.querySelectorAll('.md-option')) : []
+    }
+
+    function getOptionKey(btn) {
+        return (btn?.getAttribute('data-key') || '').toUpperCase()
+    }
+
+    /**
+     * 应用单选题结果（点击或恢复持久化状态共用）
+     */
+    function applySingleChoiceResult(task, answerBlock, btn, { persist = true, updateStats = true } = {}) {
+        if (!task || !answerBlock || !btn) return false
+        const answerKeys = getAnswerKeys(answerBlock)
+        const key = getOptionKey(btn)
+        if (!key) return false
+        const correctKey = answerKeys[0] || ''
+        const isCorrect = correctKey === key
+
+        btn.classList.remove('is-selected')
+        btn.classList.add(isCorrect ? 'is-correct' : 'is-wrong')
+
+        const q = task.querySelector('.md-question')
+        if (q) {
+            q.classList.remove('is-question-correct', 'is-question-wrong')
+            q.classList.add(isCorrect ? 'is-question-correct' : 'is-question-wrong')
+        }
+        task.dataset.answerState = isCorrect ? 'correct' : 'wrong'
+
+        if (!isCorrect) {
+            const toggle = answerBlock.querySelector('.answer-toggle')
+            if (toggle && !toggle.classList.contains('is-open')) {
+                expandAnswerBlock(answerBlock)
+            }
+            if (correctKey) {
+                const correctBtn = getTaskOptionButtons(task).find(
+                    opt => getOptionKey(opt) === correctKey,
+                )
+                if (correctBtn) correctBtn.classList.add('is-correct')
+            }
+        }
+
+        task.querySelectorAll('.md-options').forEach(g => setOptionsLocked(g, true))
+        if (persist) {
+            saveTaskState(task, {
+                selected: [key],
+                state: isCorrect ? 'correct' : 'wrong',
+            })
+        }
+        if (updateStats) updateTaskStats(task.closest('.article-content') || practiceRoot || document)
+        return isCorrect
+    }
+
+    /**
+     * 应用多选题提交结果（提交或恢复持久化状态共用）
+     */
+    function applyMultiChoiceResult(task, answerBlock, submitBtn, selectedKeys, { persist = true, updateStats = true, expand = true } = {}) {
+        if (!task || !answerBlock) return false
+        const answerKeys = getAnswerKeys(answerBlock)
+        const correctSet = new Set(answerKeys)
+        const options = getTaskOptionButtons(task)
+        if (!options.length) return false
+
+        const selectedSet = new Set(
+            (selectedKeys || []).map(k => String(k).toUpperCase()).filter(Boolean),
+        )
+        const optionKeys = new Set(options.map(getOptionKey).filter(Boolean))
+        const validSelection = new Set(
+            Array.from(selectedSet).filter(key => optionKeys.has(key)),
+        )
+        const isCorrect = correctSet.size > 0 &&
+            validSelection.size === correctSet.size &&
+            Array.from(validSelection).every(k => correctSet.has(k))
+
+        options.forEach(opt => {
+            const key = getOptionKey(opt)
+            const isSelected = validSelection.has(key)
+            const shouldBeCorrect = correctSet.has(key)
+            opt.classList.toggle('is-selected', isSelected)
+            opt.setAttribute('aria-pressed', isSelected ? 'true' : 'false')
+            opt.classList.remove('is-correct', 'is-wrong')
+            if (isSelected && shouldBeCorrect) opt.classList.add('is-correct')
+            else if (isSelected && !shouldBeCorrect) opt.classList.add('is-wrong')
+            else if (shouldBeCorrect) opt.classList.add('is-correct')
+        })
+
+        const q = task.querySelector('.md-question')
+        if (q) {
+            q.classList.remove('is-question-correct', 'is-question-wrong')
+            q.classList.add(isCorrect ? 'is-question-correct' : 'is-question-wrong')
+        }
+        task.dataset.answerState = isCorrect ? 'correct' : 'wrong'
+        task.querySelectorAll('.md-options').forEach(g => setOptionsLocked(g, true))
+        if (expand) expandAnswerBlock(answerBlock)
+
+        if (submitBtn) {
+            submitBtn.classList.add('is-submitted')
+            submitBtn.setAttribute('aria-disabled', 'true')
+            submitBtn.disabled = true
+            const submitLabel = submitBtn.querySelector('.answer-submit-label')
+            if (submitLabel) submitLabel.textContent = i18n.get('submit_done')
+            else submitBtn.textContent = i18n.get('submit_done')
+        }
+
+        if (persist) {
+            saveTaskState(task, {
+                selected: Array.from(validSelection).sort(),
+                state: isCorrect ? 'correct' : 'wrong',
+            })
+        }
+        if (updateStats) updateTaskStats(task.closest('.article-content') || practiceRoot || document)
+        return isCorrect
+    }
+
+    /**
+     * 从 localStorage 恢复某篇文章的作答状态
+     */
+    function restoreTaskState(task) {
+        if (!task || !practiceStorageKey) return
+        if (task.dataset.practiceRestored === '1') return
+        task.dataset.practiceRestored = '1'
+
+        const stored = readPracticeTasks()[getTaskKey(task)]
+        if (
+            !stored ||
+            (stored.state !== 'correct' && stored.state !== 'wrong') ||
+            !Array.isArray(stored.selected)
+        ) {
+            return
+        }
+
+        const answerBlock = task.querySelector('.answer-block')
+        if (!answerBlock) return
+        const answerKeys = getAnswerKeys(answerBlock)
+        const isMulti = answerBlock.getAttribute('data-answer-mode') === 'multi' || answerKeys.length > 1
+        const options = getTaskOptionButtons(task)
+        const optionMap = new Map(options.map(opt => [getOptionKey(opt), opt]))
+        const selected = stored.selected
+            .map(key => String(key).toUpperCase())
+            .filter(key => optionMap.has(key))
+
+        if (isMulti) {
+            if (!selected.length && stored.state !== 'wrong') return
+            applyMultiChoiceResult(task, answerBlock, answerBlock.querySelector('.answer-submit'), selected, {
+                persist: false,
+                updateStats: false,
+                expand: stored.state === 'wrong',
+            })
+            return
+        }
+
+        if (selected.length !== 1) return
+        applySingleChoiceResult(task, answerBlock, optionMap.get(selected[0]), {
+            persist: false,
+            updateStats: false,
+        })
+    }
+
+    /**
+     * 重置单题作答状态
+     */
+    function resetTask(task, { persist = true, updateStats = true } = {}) {
+        if (!task) return
+        const answerBlock = task.querySelector('.answer-block')
+        const toggle = answerBlock?.querySelector('.answer-toggle')
+
+        getTaskOptionButtons(task).forEach(opt => {
+            opt.classList.remove('is-correct', 'is-wrong', 'is-selected', 'is-locked')
+            opt.setAttribute('aria-disabled', 'false')
+            opt.setAttribute('tabindex', '0')
+            opt.removeAttribute('aria-pressed')
+        })
+        task.querySelectorAll('.md-options').forEach(group => {
+            group.classList.remove('is-locked')
+        })
+
+        const q = task.querySelector('.md-question')
+        if (q) q.classList.remove('is-question-correct', 'is-question-wrong')
+        delete task.dataset.answerState
+
+        const submitBtn = task.querySelector('.answer-submit')
+        if (submitBtn) {
+            submitBtn.disabled = false
+            submitBtn.classList.remove('is-submitted')
+            submitBtn.setAttribute('aria-disabled', 'false')
+            const submitLabel = submitBtn.querySelector('.answer-submit-label')
+            if (submitLabel) submitLabel.textContent = i18n.get('submit_answer')
+            else submitBtn.textContent = i18n.get('submit_answer')
+        }
+
+        if (answerBlock && (answerBlock.classList.contains('is-open') || toggle?.classList.contains('is-open'))) {
+            collapseAnswerBlock(answerBlock)
+        }
+
+        if (persist) {
+            const key = getTaskKey(task)
+            if (key && practiceStorageKey) {
+                const tasks = readPracticeTasks()
+                if (Object.prototype.hasOwnProperty.call(tasks, key)) {
+                    delete tasks[key]
+                    writePracticeTasks(tasks)
+                }
+            }
+        }
+        if (updateStats) updateTaskStats(task.closest('.article-content') || practiceRoot || document)
+    }
+
+    function resetAllPractice() {
+        if (!practiceRoot) return
+        practiceRoot.querySelectorAll('.md-task').forEach(task => {
+            resetTask(task, { persist: false, updateStats: false })
+        })
+        writePracticeTasks({})
+        updateTaskStats(practiceRoot)
+    }
+
+    function handlePracticeRootClick(event) {
+        const target = event.target
+        const resetBtn = target && typeof target.closest === 'function'
+            ? target.closest('.md-task-reset')
+            : null
+        if (!resetBtn) return
+        const task = resetBtn.closest('.md-task')
+        if (!task) return
+        event.preventDefault()
+        resetTask(task)
+    }
+
     /**
      * 处理选项点击（单/多选题逻辑）
      * @param {HTMLElement} btn - .md-option 元素
@@ -263,7 +550,7 @@ export function useAnswer() {
 
         const answerKeys = getAnswerKeys(answerBlock)
         const isMulti = answerBlock.getAttribute('data-answer-mode') === 'multi' || answerKeys.length > 1
-        const key = (btn.getAttribute('data-key') || '').toUpperCase()
+        const key = getOptionKey(btn)
         if (!key) return
 
         if (isMulti) {
@@ -274,42 +561,7 @@ export function useAnswer() {
 
         // 单选题：若已提交则忽略
         if (btn.classList.contains('is-correct') || btn.classList.contains('is-wrong')) return
-
-        const correctKey = answerKeys[0] || ''
-        const isCorrect = correctKey === key
-
-        if (isCorrect) {
-            btn.classList.add('is-correct')
-            const q = task?.querySelector('.md-question')
-            if (q) {
-                q.classList.remove('is-question-correct', 'is-question-wrong')
-                q.classList.add('is-question-correct')
-            }
-            if (task) task.dataset.answerState = 'correct'
-        } else {
-            btn.classList.add('is-wrong')
-            const q = task?.querySelector('.md-question')
-            if (q) {
-                q.classList.remove('is-question-correct', 'is-question-wrong')
-                q.classList.add('is-question-wrong')
-            }
-            if (task) task.dataset.answerState = 'wrong'
-            // 展开答案
-            const toggle = answerBlock.querySelector('.answer-toggle')
-            if (toggle && !toggle.classList.contains('is-open')) {
-                expandAnswerBlock(answerBlock)
-            }
-            // 高亮正确答案
-            if (correctKey) {
-                const correctBtn = task?.querySelector(`.md-option[data-key="${correctKey}"]`)
-                if (correctBtn) correctBtn.classList.add('is-correct')
-            }
-        }
-        // 锁定所有选项
-        if (task) {
-            task.querySelectorAll('.md-options').forEach(g => setOptionsLocked(g, true))
-        }
-        updateTaskStats(task?.closest('.article-content') || document)
+        applySingleChoiceResult(task, answerBlock, btn)
     }
 
     /**
@@ -320,50 +572,14 @@ export function useAnswer() {
         const answerBlock = submitBtn.closest('.answer-block')
         if (!answerBlock || answerBlock.getAttribute('data-answer-mode') !== 'multi') return
         const task = answerBlock.closest('.md-task')
-        if (task) task.classList.add('is-multiple-choice')
+        if (!task) return
+        task.classList.add('is-multiple-choice')
 
-        const answerKeys = getAnswerKeys(answerBlock)
-        const correctSet = new Set(answerKeys)
-
-        const options = task?.querySelectorAll('.md-option') || answerBlock.closest('.article-content')?.querySelectorAll('.md-option')
-        if (!options) return
-
-        const selected = Array.from(options).filter(opt => opt.classList.contains('is-selected'))
-        const selectedKeys = selected.map(opt => (opt.getAttribute('data-key') || '').toUpperCase()).filter(Boolean)
-        const selectedSet = new Set(selectedKeys)
-
-        const isCorrect = correctSet.size > 0 &&
-            selectedSet.size === correctSet.size &&
-            Array.from(selectedSet).every(k => correctSet.has(k))
-
-        options.forEach(opt => {
-            const key = (opt.getAttribute('data-key') || '').toUpperCase()
-            const isSelected = opt.classList.contains('is-selected')
-            const shouldBeCorrect = correctSet.has(key)
-            opt.classList.remove('is-correct', 'is-wrong')
-            if (isSelected && shouldBeCorrect) opt.classList.add('is-correct')
-            else if (isSelected && !shouldBeCorrect) opt.classList.add('is-wrong')
-            else if (shouldBeCorrect) opt.classList.add('is-correct')
-        })
-
-        const q = task?.querySelector('.md-question')
-        if (q) {
-            q.classList.remove('is-question-correct', 'is-question-wrong')
-            q.classList.add(isCorrect ? 'is-question-correct' : 'is-question-wrong')
-        }
-        if (task) task.dataset.answerState = isCorrect ? 'correct' : 'wrong'
-
-        if (task) {
-            task.querySelectorAll('.md-options').forEach(g => setOptionsLocked(g, true))
-        }
-        expandAnswerBlock(answerBlock)
-        submitBtn.classList.add('is-submitted')
-        submitBtn.setAttribute('aria-disabled', 'true')
-        submitBtn.disabled = true
-        const submitLabel = submitBtn.querySelector('.answer-submit-label')
-        if (submitLabel) submitLabel.textContent = i18n.get('submit_done')
-        else submitBtn.textContent = i18n.get('submit_done')
-        updateTaskStats(task?.closest('.article-content') || document)
+        const selectedKeys = getTaskOptionButtons(task)
+            .filter(opt => opt.classList.contains('is-selected'))
+            .map(getOptionKey)
+            .filter(Boolean)
+        applyMultiChoiceResult(task, answerBlock, submitBtn, selectedKeys)
     }
 
     /**
@@ -373,7 +589,10 @@ export function useAnswer() {
     function updateTaskStats(rootEl) {
         if (!rootEl) return
         const tasks = rootEl.querySelectorAll('.md-task')
-        if (!tasks.length) return
+        if (!tasks.length) {
+            taskStats.value = { total: 0, answered: 0, correct: 0 }
+            return
+        }
 
         let total = tasks.length
         let answered = 0, correct = 0
@@ -382,6 +601,7 @@ export function useAnswer() {
             if (state === 'correct') { answered++; correct++ }
             else if (state === 'wrong') { answered++ }
         })
+        taskStats.value = { total, answered, correct }
 
         const rate = answered > 0 ? Math.round((correct / answered) * 100) : 0
         const hasRate = answered > 0
@@ -397,6 +617,8 @@ export function useAnswer() {
                 if (head) head.appendChild(statsEl)
                 else task.appendChild(statsEl)
             }
+            const state = task.dataset.answerState || ''
+            const taskAnswered = state === 'correct' || state === 'wrong'
             statsEl.innerHTML = `
         <span class="md-task-stats-main">
           <span class="md-task-stats-label">${i18n.get('stats_correct_count')}</span>
@@ -412,6 +634,7 @@ export function useAnswer() {
             <span class="md-task-stats-value">${rate}%</span>
           </span>
         ` : ''}
+        ${taskAnswered ? `<button type="button" class="md-task-reset">${i18n.get('practice_redo')}</button>` : ''}
       `
             statsEl.classList.toggle('is-rate-hidden', !hasRate)
             task.classList.toggle('is-rate-hidden', !hasRate)
@@ -421,9 +644,16 @@ export function useAnswer() {
     /**
      * 绑定所有答案交互事件（在渲染后调用）
      * @param {HTMLElement} rootEl - 文章内容容器
+     * @param {string} [articleId] - 文章 ID，用于持久化作答状态
      */
-    function bindAll(rootEl) {
+    function bindAll(rootEl, articleId = '') {
         if (!rootEl) return
+        practiceRoot = rootEl
+        practiceStorageKey = articleId ? String(articleId) : ''
+
+        rootEl.querySelectorAll('.md-task').forEach((task, index) => {
+            task.dataset.practiceKey = String(index)
+        })
         // 先同步题头（题型、选项形态），再做点击绑定
         rootEl.querySelectorAll('.md-task').forEach(task => syncTaskMeta(task))
         // 绑定选项点击
@@ -455,6 +685,13 @@ export function useAnswer() {
             btn.dataset.bound = '1'
             btn.addEventListener('click', () => handleMultiSubmit(btn))
         })
+        // 用事件委托处理每题「重做」按钮
+        if (!rootEl.dataset.practiceDelegated) {
+            rootEl.dataset.practiceDelegated = '1'
+            rootEl.addEventListener('click', handlePracticeRootClick)
+        }
+        // 恢复持久化作答状态（须在题型同步和事件绑定之后）
+        rootEl.querySelectorAll('.md-task').forEach(task => restoreTaskState(task))
         // 更新初始统计
         updateTaskStats(rootEl)
     }
@@ -466,6 +703,7 @@ export function useAnswer() {
         updateTaskStats,
         handleOptionClick,
         handleMultiSubmit,
+        resetAllPractice,
         taskStats
     }
 }

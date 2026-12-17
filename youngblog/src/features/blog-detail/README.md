@@ -33,15 +33,22 @@ id → blogStore.getBlogById → fetch(resolveUrl(blog.contentFile))
 ## 来源、语种与阅读操作
 
 - 详情页头部从 `blogs.json` 读取 `readingTime` 展示阅读时长；`aiAssisted` / `sources` / `verified` 存在时展示低调的来源与核验标注。
-- 当界面语言与文章 `lang` 不一致时，文章头部显示可关闭的语种提示行；切换界面语言会重新评估。
-- 正文下方 `ArticleActions` 提供复制链接、复制引用（标题 + 作者 + 日期 + 链接）、系统分享（`navigator.share` 可用时）与预填文章信息的 GitHub Issue 纠错入口。
+- `ArticleActions.vue` 提供复制链接、复制引用（标题 + 作者 + 日期 + 链接）、系统分享（`navigator.share` 可用时）与预填文章信息的 GitHub Issue 纠错入口。
 
 ## 设置联动
 
-- `settingsStore.isImmersive` → 宽屏 / 沉浸阅读。
+- `settingsStore.isImmersive` → 宽屏 / 沉浸阅读；沉浸态为会话态，离开详情页即退出，宽屏偏好持久化在 `yb-settings-v1`。
 - `exerciseMode` → `.md-task` 的隐藏 / 折叠 / 练习 / 展开。
 - `codeMode` → 代码块 `peek` / `collapse` / `expand`。
 - 切换由 `useSettings.apply(contentEl)` 落到 DOM。
+- 已答错的题目在切换显示模式时保持答案解析展开，避免丢失反馈。
+
+## 习题作答持久化
+
+- 作答状态按 `yb-practice:<blogId>` 写入 `localStorage`，包含每题的选择键与对错；刷新或重新打开文章时自动恢复，答错仍展开答案解析。
+- 已作答题目显示「重做本题」，页面顶部显示练习进度与「重置本页练习」（带确认）；重置会清除对应存储与 DOM 状态。
+- 题目以渲染顺序作为本地键，插入或删除文章中的习题会导致后续题目的历史记录错位；修改文章题目结构时需知悉这一点。
+- 打印时隐藏站点导航、背景与交互控件，强制展开答案与代码块并转为白底黑字（见 `src/assets/styles/global.css` 的 `@media print`）。
 
 ## 文内引用与返回
 

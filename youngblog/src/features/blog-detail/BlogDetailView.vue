@@ -99,19 +99,6 @@
           </div>
         </header>
 
-        <div v-if="shouldShowLangNotice" class="article-lang-notice" role="status">
-          <i class="fas fa-file-lines" aria-hidden="true"></i>
-          <p>{{ langNoticeText }}</p>
-          <button
-            type="button"
-            class="article-lang-notice-close"
-            :aria-label="i18n.get('article_lang_notice_close')"
-            @click="langNoticeDismissed = true"
-          >
-            <i class="fas fa-times" aria-hidden="true"></i>
-          </button>
-        </div>
-
         <div v-if="articleError" class="article-error" role="alert">
           <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
           <p>{{ i18n.get('article_load_failed') }}</p>
@@ -130,10 +117,24 @@
         </div>
 
         <template v-else>
+          <div v-if="practiceStats.answered > 0" class="practice-summary-bar">
+            <span class="practice-summary-text" role="status" aria-live="polite">
+              {{ formattedPracticeSummary }}
+            </span>
+            <button
+              type="button"
+              class="practice-reset-page-btn"
+              @click="handleResetPractice"
+            >
+              {{ i18n.get('practice_reset_page') }}
+            </button>
+          </div>
           <BlogContent
+            ref="blogContentRef"
             content-id="article-content"
             :html="renderedHtml"
             :article-id="blog?.id || ''"
+            @practice-stats="handlePracticeStats"
           />
           <ArticleActions v-if="blog" :blog="blog" :permalink="permalink" />
           <LicenseNotice v-if="blog" :permalink="permalink" />
@@ -143,6 +144,7 @@
 
     <FloatingControls
       :show-back="canJumpBack"
+      :immersive="settings.isImmersive"
       @ready="tocFabTarget = $event"
       @toggle-immersive="toggleImmersive"
       @open-export="openExportModal"
@@ -242,6 +244,8 @@ const similarBlog = ref(null)
 const exportModalRef = ref(null)
 const displayModalRef = ref(null)
 const inkLayerRef = ref(null)
+const blogContentRef = ref(null)
+const practiceStats = ref({ total: 0, answered: 0, correct: 0 })
 
 let loadToken = 0
 let mounted = true
@@ -285,34 +289,32 @@ const provenanceHasContent = computed(
   () => Boolean(aiAssistedLabel.value || blog.value?.verified || provenanceSources.value.length),
 )
 
-const langNoticeDismissed = ref(false)
-
 function isExternalSource(source) {
   return /^https?:\/\//i.test(String(source || '').trim())
 }
 
-function normalizeLangBase(value) {
-  const code = String(value || 'zh-CN').trim().toLowerCase()
-  if (code.startsWith('zh')) return 'zh'
-  if (code.startsWith('ja')) return 'ja'
-  if (code.startsWith('en')) return 'en'
-  return code.split('-')[0] || 'zh'
+const formattedPracticeSummary = computed(() =>
+  i18n
+    .get('practice_summary')
+    .replace('{answered}', practiceStats.value.answered)
+    .replace('{total}', practiceStats.value.total)
+    .replace('{correct}', practiceStats.value.correct),
+)
+
+function handlePracticeStats(stats) {
+  practiceStats.value = {
+    total: Number(stats?.total) || 0,
+    answered: Number(stats?.answered) || 0,
+    correct: Number(stats?.correct) || 0,
+  }
 }
 
-const articleLangBase = computed(() => normalizeLangBase(blog.value?.lang || 'zh-CN'))
-
-const shouldShowLangNotice = computed(() => {
-  if (!blog.value || isArticleLoading.value || articleError.value || langNoticeDismissed.value) {
-    return false
+function handleResetPractice() {
+  if (typeof window !== 'undefined' && !window.confirm(i18n.get('practice_reset_confirm'))) {
+    return
   }
-  if (!['zh', 'en', 'ja'].includes(articleLangBase.value)) return false
-  return articleLangBase.value !== i18n.lang
-})
-
-const langNoticeText = computed(() => {
-  const langName = i18n.get(`article_language_${articleLangBase.value}`)
-  return i18n.get('article_lang_notice').replace('{lang}', langName)
-})
+  blogContentRef.value?.resetAllPractice()
+}
 
 const skeletonWidths = [94, 100, 88, 96, 72, 90, 84]
 
@@ -380,7 +382,7 @@ function resetArticleState() {
   prevBlog.value = null
   nextBlog.value = null
   similarBlog.value = null
-  langNoticeDismissed.value = false
+  practiceStats.value = { total: 0, answered: 0, correct: 0 }
 }
 
 function computeNavigation(found) {
@@ -611,13 +613,6 @@ watch(
     displayModalRef.value?.close()
     inkLayerRef.value?.reset()
     loadBlog(String(id))
-  },
-)
-
-watch(
-  () => i18n.lang,
-  () => {
-    langNoticeDismissed.value = false
   },
 )
 
@@ -863,59 +858,6 @@ onUnmounted(() => {
   opacity: 0.45;
 }
 
-/* ===== 语种提示 ===== */
-.article-lang-notice {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 20px;
-  padding: 10px 12px 10px 14px;
-  border: 1px solid rgba(154, 215, 255, 0.42);
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(236, 247, 255, 0.9), rgba(244, 250, 246, 0.9));
-  color: #365166;
-  font-size: 0.9rem;
-  line-height: 1.55;
-}
-
-.article-lang-notice > i {
-  flex: 0 0 auto;
-  margin-top: 0.22em;
-  color: #5b8fb5;
-}
-
-.article-lang-notice p {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-}
-
-.article-lang-notice-close {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  margin: -2px -2px 0 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: #5c7387;
-  cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease;
-}
-
-.article-lang-notice-close:hover {
-  background: rgba(154, 215, 255, 0.22);
-  color: #2c4a61;
-}
-
-.article-lang-notice-close:focus-visible {
-  outline: 3px solid rgba(91, 143, 181, 0.45);
-  outline-offset: 1px;
-}
-
 .tags {
   flex-basis: 100%;
   display: flex;
@@ -986,6 +928,50 @@ onUnmounted(() => {
   to {
     background-position: -120% 0;
   }
+}
+
+.practice-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border: 1px solid rgba(190, 154, 99, 0.22);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(255, 251, 243, 0.92), rgba(246, 251, 247, 0.9));
+  color: #5c4a35;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.practice-summary-text {
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-reset-page-btn {
+  padding: 5px 12px;
+  border: 1px solid rgba(190, 154, 99, 0.34);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  color: #79582e;
+  font-family: inherit;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.practice-reset-page-btn:hover {
+  border-color: rgba(190, 154, 99, 0.52);
+  background: rgba(255, 248, 237, 0.96);
+  color: #5f4220;
+}
+
+.practice-reset-page-btn:focus-visible {
+  outline: 3px solid rgba(190, 154, 99, 0.4);
+  outline-offset: 2px;
 }
 
 .article-error {

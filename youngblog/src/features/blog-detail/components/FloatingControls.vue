@@ -5,13 +5,13 @@
     class="floating-controls"
     :class="{ 'is-open': mobileOpen }"
     role="region"
-    :aria-label="i18n.get('settings')"
+    :aria-label="i18n.get('reading_tools')"
   >
     <button
       class="floating-btn mobile-fab-toggle"
       type="button"
       :aria-expanded="mobileOpen ? 'true' : 'false'"
-      :aria-label="i18n.get('settings')"
+      :aria-label="i18n.get('reading_tools')"
       @click.stop="toggleMobile"
     >
       <i class="fas fa-sliders" aria-hidden="true"></i>
@@ -59,14 +59,14 @@
     <button
       class="floating-btn control-btn"
       type="button"
-      :title="i18n.get('settings')"
-      :aria-label="i18n.get('settings')"
+      :title="i18n.get('reading_tools')"
+      :aria-label="i18n.get('reading_tools')"
       :aria-expanded="subVisible ? 'true' : 'false'"
       aria-haspopup="true"
       aria-controls="sub-btns-wrapper"
       @click.stop="toggleSubMenu"
     >
-      <i class="fas fa-cog" aria-hidden="true"></i>
+      <i class="fas fa-sliders" aria-hidden="true"></i>
     </button>
 
     <div
@@ -74,16 +74,21 @@
       class="sub-btns-wrapper"
       :class="{ 'is-visible': subVisible }"
       role="group"
-      :aria-label="i18n.get('settings')"
+      :aria-label="i18n.get('reading_tools_actions')"
     >
       <button
         class="floating-btn sub-btn"
         type="button"
-        :title="i18n.get('immersive_read')"
-        :aria-label="i18n.get('immersive_read')"
+        :title="i18n.get(immersive ? 'immersive_exit' : 'immersive_read')"
+        :aria-label="i18n.get(immersive ? 'immersive_exit' : 'immersive_read')"
+        :aria-pressed="immersive ? 'true' : 'false'"
         @click="handleImmersive"
       >
-        <i class="fas fa-expand" aria-hidden="true"></i>
+        <i
+          class="fas"
+          :class="immersive ? 'fa-compress-arrows-alt' : 'fa-expand'"
+          aria-hidden="true"
+        ></i>
       </button>
 
       <button
@@ -124,6 +129,7 @@ import { useI18nStore } from '@/shared/stores/i18nStore'
 
 defineProps({
   showBack: { type: Boolean, default: false },
+  immersive: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['toggle-immersive', 'open-export', 'open-display', 'back', 'ready'])

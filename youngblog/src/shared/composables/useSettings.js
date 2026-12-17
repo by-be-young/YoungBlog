@@ -39,6 +39,9 @@ export function useSettings() {
             })
         } else if (mode === 'collapse' || mode === 'practice' || mode === 'hide') {
             answerBlocks.forEach(block => {
+                const task = block.closest('.md-task')
+                // 已答错的题目保持答案解析展开，避免切换模式后丢失反馈
+                if (task?.dataset.answerState === 'wrong') return
                 const toggle = block.querySelector('.answer-toggle')
                 if (toggle && toggle.classList.contains('is-open')) {
                     toggle.click() // 折叠

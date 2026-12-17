@@ -1125,6 +1125,31 @@
   font-weight: 700;
 }
 
+.article-content :deep(.md-task .md-task-reset) {
+  padding: 2px 8px;
+  border: 1px solid rgba(190, 154, 99, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 252, 246, 0.82);
+  color: #79582e;
+  font-family: inherit;
+  font-size: 0.7rem;
+  line-height: 1.45;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.article-content :deep(.md-task .md-task-reset:hover) {
+  border-color: rgba(190, 154, 99, 0.48);
+  background: rgba(255, 248, 237, 0.98);
+  color: #5f4220;
+}
+
+.article-content :deep(.md-task .md-task-reset:focus-visible) {
+  outline: 2px solid rgba(190, 154, 99, 0.45);
+  outline-offset: 2px;
+}
+
 /* ==================== 例题：题目区 ==================== */
 
 .article-content :deep(.md-question) {
@@ -2068,6 +2093,11 @@
   .article-content :deep(.md-task .md-task-stats-rate) {
     border-left: none;
     padding-left: 0;
+  }
+
+  .article-content :deep(.md-task .md-task-reset) {
+    padding: 2px 7px;
+    font-size: 0.68rem;
   }
 
   /* 窄屏去掉左侧竖线后，正确率前补一个圆点，保持统计项之间的分隔 */

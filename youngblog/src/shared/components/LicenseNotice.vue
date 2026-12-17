@@ -2,7 +2,7 @@
   <section class="license-notice">
     <p>
       {{ i18n.currentTranslations.license_notice_prefix }}
-      <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">{{ i18n.currentTranslations.license_notice_link }}</a>{{ i18n.currentTranslations.license_notice_end }}
+      <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="license noopener noreferrer">{{ i18n.currentTranslations.license_notice_link }}</a>{{ i18n.currentTranslations.license_notice_end }}
       {{ i18n.currentTranslations.license_notice_credit }}
     </p>
     <p class="license-blog-link-line">

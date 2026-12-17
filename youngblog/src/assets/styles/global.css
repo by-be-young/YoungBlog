@@ -1093,3 +1093,195 @@ body.mermaid-viewer-open {
         transition: none;
     }
 }
+
+/* ==================================================
+   打印样式（U-08）
+   打印文章时隐藏站点壳层与交互控件，白底黑字，
+   强制展开答案与代码块
+   ================================================== */
+@media print {
+    html,
+    body {
+        background: #fff !important;
+        color: #111 !important;
+    }
+
+    body {
+        margin: 0 !important;
+    }
+
+    .slideshow,
+    .fireflies-overlay,
+    .navbar,
+    .site-footer,
+    .route-loader,
+    .floating-controls-container,
+    #floating-controls,
+    .floating-controls,
+    .search-panel,
+    .settings-modal,
+    .announcement-modal,
+    .entry-splash,
+    .image-viewer,
+    .mermaid-viewer,
+    .toc-root,
+    .toc-rail,
+    .toc-overlay,
+    .toc-fab {
+        display: none !important;
+    }
+
+    #app,
+    .app-main {
+        background: #fff !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .blog-detail-page {
+        background: #fff !important;
+        min-height: 0 !important;
+        padding: 0 !important;
+    }
+
+    .blog-detail-page::before,
+    .blog-detail-page::after {
+        display: none !important;
+    }
+
+    .blog-detail-page .container {
+        display: block !important;
+        width: auto !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .blog-detail-page .blog-article {
+        width: auto !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        background: #fff !important;
+        box-shadow: none !important;
+    }
+
+    .blog-detail-page .article-header {
+        margin-bottom: 16px !important;
+        padding-bottom: 10px !important;
+        border-bottom: 1px solid #bbb !important;
+    }
+
+    .blog-detail-page .article-title {
+        color: #111 !important;
+        background: none !important;
+        -webkit-text-fill-color: #111 !important;
+    }
+
+    .blog-detail-page .article-title i,
+    .blog-detail-page .article-meta,
+    .blog-detail-page .article-metrics,
+    .blog-detail-page .article-provenance {
+        color: #333 !important;
+    }
+
+    .blog-detail-page .article-provenance a,
+    .blog-detail-page .license-notice a,
+    a {
+        color: #111 !important;
+    }
+
+    .blog-detail-page .practice-summary-bar,
+    .blog-detail-page .article-actions,
+    .blog-detail-page .stylus-ink-layer,
+    .blog-detail-page #immersive-read-hint,
+    .blog-detail-page .immersive-exit-fab {
+        display: none !important;
+    }
+
+    .article-content {
+        color: #111 !important;
+        font-size: 11pt !important;
+        line-height: 1.65 !important;
+    }
+
+    .article-content.practice-mode > * {
+        display: revert !important;
+    }
+
+    .article-content .md-task {
+        display: block !important;
+        padding: 12px !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        border: 1px solid #bbb !important;
+        background: #fff !important;
+        box-shadow: none !important;
+    }
+
+    .article-content .md-task::after {
+        display: none !important;
+    }
+
+    .article-content .md-task-head {
+        position: static !important;
+        margin-bottom: 8px !important;
+    }
+
+    .article-content .md-task-stats,
+    .article-content .md-task-reset,
+    .article-content .answer-actions,
+    .article-content .answer-toggle,
+    .article-content .answer-submit,
+    .article-content .codeblock__actions,
+    .article-content .codeblock__btn {
+        display: none !important;
+    }
+
+    .article-content .answer-content {
+        display: block !important;
+        max-height: none !important;
+        overflow: visible !important;
+        opacity: 1 !important;
+        transition: none !important;
+    }
+
+    .article-content .codeblock {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        background: #fff !important;
+        box-shadow: none !important;
+    }
+
+    .article-content .codeblock__body {
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        opacity: 1 !important;
+        -webkit-mask-image: none !important;
+        mask-image: none !important;
+    }
+
+    .article-content .codeblock__body pre {
+        white-space: pre-wrap !important;
+        word-break: break-word !important;
+    }
+
+    .article-content .md-table-wrap {
+        overflow: visible !important;
+    }
+
+    .article-content img {
+        max-width: 100% !important;
+    }
+
+    .blog-detail-page .license-notice {
+        border: 1px solid #bbb !important;
+        background: #fff !important;
+        box-shadow: none !important;
+        color: #111 !important;
+    }
+}

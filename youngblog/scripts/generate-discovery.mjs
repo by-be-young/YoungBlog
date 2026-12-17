@@ -155,8 +155,18 @@ function buildRss(blogs, siteUrl, site) {
   return lines.join('\n')
 }
 
-function buildRobots(siteUrl) {
-  return ['User-agent: *', 'Allow: /', '', `Sitemap: ${siteUrl}/sitemap.xml`, ''].join('\n')
+function buildRobots(siteUrl, site) {
+  const license = cleanText(site?.license) || 'CC BY-NC-SA 4.0'
+  const licenseUrl = site?.licenseUrl || 'https://creativecommons.org/licenses/by-nc-sa/4.0/'
+  return [
+    '# Content license: ' + license + ' (' + licenseUrl + ')',
+    '# AI crawlers may index and quote with attribution to ' + siteUrl + '/; commercial use is not permitted.',
+    'User-agent: *',
+    'Allow: /',
+    '',
+    `Sitemap: ${siteUrl}/sitemap.xml`,
+    '',
+  ].join('\n')
 }
 
 function buildLlms(blogs, siteUrl, site) {
@@ -173,6 +183,7 @@ function buildLlms(blogs, siteUrl, site) {
     `- 站点地图：${siteUrl}/sitemap.xml`,
     `- Markdown 原文目录：${siteUrl}/blogs/`,
     `- 许可：${cleanText(site.license)}（${site.licenseUrl}）`,
+    `- 引用与 AI 使用：可检索、索引与摘要引用，请注明作者「${cleanText(site.author)}」并链接原文；完整转载与二次创作遵循 ${cleanText(site.license)}，禁止商业使用。`,
   ]
 
   const groups = new Map()
@@ -300,7 +311,7 @@ function main() {
   const outputs = [
     ['sitemap.xml', buildSitemap(blogs, siteUrl)],
     ['rss.xml', buildRss(blogs, siteUrl, site)],
-    ['robots.txt', buildRobots(siteUrl)],
+    ['robots.txt', buildRobots(siteUrl, site)],
     ['llms.txt', buildLlms(blogs, siteUrl, site)],
     [join('data', 'article-meta.json'), buildArticleMeta(blogs, siteUrl, site)],
   ]

@@ -39,7 +39,7 @@ SITE_URL=https://example.com/YoungBlog npm run gen:discovery  # 覆盖站点地�
 ```
 
 - 读取 `public/data/site.json`（域名、名称、简介、作者、语言、许可）与 `dist/data/blogs.json`（缺失时回退 `public/data/blogs.json`）。
-- 输出到 `dist/`：`sitemap.xml`（7 个静态页 + 全部文章 Hash 地址，`lastmod` 取 `updatedAt`）、`rss.xml`（最新 30 篇，描述优先 `summary`）、`robots.txt`、`llms.txt`（站点简介、索引与全部文章清单，描述优先 `summary`，附 Markdown 原文地址）、`data/article-meta.json`（按文章 ID 索引的静态元数据与 Article JSON-LD，`inLanguage` 取 `lang`）。
+- 输出到 `dist/`：`sitemap.xml`（7 个静态页 + 全部文章 Hash 地址，`lastmod` 取 `updatedAt`）、`rss.xml`（最新 30 篇，描述优先 `summary`）、`robots.txt`（声明 sitemap、许可与 AI 抓取 / 引用说明）、`llms.txt`（站点简介、索引、许可、引用与 AI 使用说明与全部文章清单，描述优先 `summary`，附 Markdown 原文地址）、`data/article-meta.json`（按文章 ID 索引的静态元数据与 Article JSON-LD，含 `license`，`inLanguage` 取 `lang`）。
 - 已接入 `npm run build` 与 `npm run build:github`（在 `postbuild.js` 之后执行）；产物仅写入 `dist/`，不提交。
 - 站点地址优先取环境变量 `SITE_URL`，否则取 `site.json` 的 `url`。
 

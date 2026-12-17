@@ -39,6 +39,8 @@ const props = defineProps({
   contentId: { type: String, default: 'article-content' },
 })
 
+const emit = defineEmits(['practice-stats'])
+
 const contentEl = ref(null)
 
 const questionIcon = `url("${resolveUrl('/assets/images/task/question.png')}")`
@@ -57,7 +59,7 @@ const { apply: applySettings } = useSettings()
 const { enhance: enhanceCodeBlocks } = useCodeBlock()
 const { render: renderMermaid } = useMermaid()
 const { init: initImageViewer } = useImageViewer()
-const { bindAll: bindAnswers } = useAnswer()
+const { bindAll: bindAnswers, updateTaskStats, resetAllPractice, taskStats } = useAnswer()
 const { enhance: enhanceChecklist } = useChecklist()
 const { annotateTaskLabels, markTaskUpgradeHrs, markWideMath } = useMarkdown()
 
@@ -106,7 +108,9 @@ async function runEnhancements() {
   await safeAsyncStep('renderMermaid', () => renderMermaid(root))
   if (token !== enhanceToken) return
   safeStep('initImageViewer', () => initImageViewer(root))
-  safeStep('bindAnswers', () => bindAnswers(root))
+  safeStep('bindAnswers', () =>
+    bindAnswers(root, props.articleId ? String(props.articleId) : ''),
+  )
   safeStep('enhanceChecklist', () =>
     enhanceChecklist(root, props.articleId ? String(props.articleId) : ''),
   )
@@ -126,8 +130,19 @@ watch(
   () => {
     if (!contentEl.value) return
     safeStep('applyI18n', () => translateI18n(contentEl.value))
+    safeStep('updateTaskStats', () => updateTaskStats(contentEl.value))
   },
 )
+
+watch(
+  taskStats,
+  (stats) => emit('practice-stats', { ...stats }),
+  { immediate: true },
+)
+
+defineExpose({
+  resetAllPractice: () => resetAllPractice(),
+})
 
 watch(
   () => [settingsStore.exerciseMode, settingsStore.codeMode],
