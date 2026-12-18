@@ -3,7 +3,7 @@
         "id": 3574538254,
         "title": "编译原理",
         "coverImage": "assets/images/background/bg2.webp",
-        "count": 26,
+        "count": 27,
         "posts": [
             {
                 "id": 2180658354,
@@ -60,6 +60,14 @@
                 "order": 5,
                 "chapter": "2-实验",
                 "contentFile": "blogs/三上/编译/代码生成与优化/编译实验-代码生成.md"
+            },
+            {
+                "id": 733674406,
+                "title": "编译实验-优化说明",
+                "date": "2026-12-18",
+                "order": 6,
+                "chapter": "2-实验",
+                "contentFile": "blogs/三上/编译/代码生成与优化/编译实验-优化说明.md"
             },
             {
                 "id": 1311744054,
