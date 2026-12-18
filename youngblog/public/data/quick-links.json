@@ -105,7 +105,7 @@
                 {
                     "title": "软件学院资源中心",
                     "url": "https://softwhere.top/",
-                    "image": "assets/images/快速链接/softwhere.webp"
+                    "image": "assets/images/background/bg1.webp"
                 }
             ]
         },
@@ -155,26 +155,6 @@
                     "image": "assets/images/background/bg1.webp"
                 },
                 {
-                    "title": "文心一言",
-                    "url": "https://yiyan.baidu.com/",
-                    "image": "assets/images/background/bg1.webp"
-                },
-                {
-                    "title": "腾讯元宝",
-                    "url": "https://yuanbao.tencent.com/",
-                    "image": "assets/images/background/bg1.webp"
-                },
-                {
-                    "title": "智谱清言",
-                    "url": "https://chatglm.cn/",
-                    "image": "assets/images/background/bg1.webp"
-                },
-                {
-                    "title": "讯飞星火",
-                    "url": "https://xinghuo.xfyun.cn/",
-                    "image": "assets/images/background/bg1.webp"
-                },
-                {
                     "title": "ChatGPT",
                     "url": "https://chatgpt.com/",
                     "image": "assets/images/background/bg1.webp"
@@ -192,16 +172,6 @@
                 {
                     "title": "Grok",
                     "url": "https://grok.com/",
-                    "image": "assets/images/background/bg1.webp"
-                },
-                {
-                    "title": "Perplexity",
-                    "url": "https://www.perplexity.ai/",
-                    "image": "assets/images/background/bg1.webp"
-                },
-                {
-                    "title": "Microsoft Copilot",
-                    "url": "https://copilot.microsoft.com/",
                     "image": "assets/images/background/bg1.webp"
                 }
             ]
