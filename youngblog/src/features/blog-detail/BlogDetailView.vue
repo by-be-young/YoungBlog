@@ -25,7 +25,7 @@
       </TOC>
 
       <article class="blog-article" :class="{ 'wide-mode': settings.isImmersive }">
-        <header class="article-header">
+        <header class="article-header" data-page-enter>
           <h1 class="article-title">{{ blog?.title || i18n.get('article_loading') }}</h1>
 
           <div class="article-meta">
@@ -57,10 +57,10 @@
 
             <div v-if="blog?.tags?.length" class="tags">
               <router-link
-                v-for="tag in blog.tags"
+                v-for="(tag, index) in blog.tags"
                 :key="tag"
                 class="tag"
-                :to="`/categories?tags=${encodeURIComponent(JSON.stringify([tag]))}`"
+                :to="{ path: '/categories', query: { tags: JSON.stringify(blog.tags.slice(0, index + 1)) } }"
               >
                 {{ tag }}
               </router-link>

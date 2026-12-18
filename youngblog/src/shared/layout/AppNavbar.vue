@@ -17,6 +17,7 @@
           <router-link :to="item.path" :class="{ active: route.path === item.path }">
             <i :class="item.icon"></i>
             <span>{{ i18n.currentTranslations[item.key] }}</span>
+            <span v-if="route.path === item.path" class="nav-marker" aria-hidden="true"></span>
           </router-link>
         </li>
       </ul>
@@ -157,8 +158,8 @@ onUnmounted(() => {
   border: 0 !important;
   border-bottom: 1px solid rgba(23, 34, 47, 0.08) !important;
   box-shadow: none !important;
-  backdrop-filter: blur(14px) saturate(1.08) !important;
   -webkit-backdrop-filter: blur(14px) saturate(1.08) !important;
+  backdrop-filter: blur(14px) saturate(1.08) !important;
   pointer-events: none;
 }
 
@@ -179,18 +180,6 @@ onUnmounted(() => {
 
 :global(.navbar::after) {
   display: none;
-}
-
-:global(body.home .navbar) {
-  background:
-    linear-gradient(180deg, rgba(253, 249, 242, 0.78) 0%, rgba(253, 249, 242, 0.46) 62%, rgba(253, 249, 242, 0.08) 100%) !important;
-  background-image:
-    linear-gradient(180deg, rgba(253, 249, 242, 0.78) 0%, rgba(253, 249, 242, 0.46) 62%, rgba(253, 249, 242, 0.08) 100%) !important;
-  border: 0 !important;
-  border-bottom: 1px solid rgba(23, 34, 47, 0.08) !important;
-  box-shadow: none !important;
-  backdrop-filter: blur(14px) saturate(1.08) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(1.08) !important;
 }
 
 @media (max-width: 720px) {
@@ -272,10 +261,27 @@ onUnmounted(() => {
   transform: scaleX(0.45) !important;
 }
 
-:global(.nav-menu a:hover::before),
-:global(.nav-menu a.active::before) {
+:global(.nav-menu a:hover:not(.active)::before) {
   opacity: 1 !important;
   transform: scaleX(1) !important;
+}
+
+:global(.nav-menu a.active::before) {
+  opacity: 0 !important;
+}
+
+.nav-marker {
+  position: absolute;
+  inset: auto 16px 8px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #e85d84cc, transparent);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nav-marker {
+    view-transition-name: nav-marker;
+  }
 }
 
 :global(.nav-menu a.active) {

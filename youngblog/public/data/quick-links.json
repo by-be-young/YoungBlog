@@ -65,6 +65,16 @@
                     "title": "明日方舟趣味答题网站",
                     "url": "https://by-be-young.github.io/arknights_test/",
                     "image": "assets/images/快速链接/博士业务能力考核.png"
+                },
+                {
+                    "title": "樱花日语",
+                    "url": "https://by-be-young.github.io/sakura-JLPT/#/",
+                    "image": "assets/images/快速链接/sakura-jlpt.webp"
+                },
+                {
+                    "title": "学巢家教平台",
+                    "url": "https://staging-learn.be-young.top/",
+                    "image": "assets/images/快速链接/xuechao.webp"
                 }
             ]
         },
@@ -91,6 +101,11 @@
                     "title": "软件学院学习资料仓库",
                     "url": "https://github.com/Soft-Where-21",
                     "image": "assets/images/background/bg1.webp"
+                },
+                {
+                    "title": "软件学院资源中心",
+                    "url": "https://softwhere.top/",
+                    "image": "assets/images/快速链接/softwhere.webp"
                 }
             ]
         },
@@ -133,6 +148,77 @@
                     "title": "豆包",
                     "url": "https://www.doubao.com/chat",
                     "image": "assets/images/background/bg1.webp"
+                },
+                {
+                    "title": "通义千问",
+                    "url": "https://www.qianwen.com/",
+                    "image": "assets/images/background/bg1.webp"
+                },
+                {
+                    "title": "文心一言",
+                    "url": "https://yiyan.baidu.com/",
+                    "image": "assets/images/background/bg1.webp"
+                },
+                {
+                    "title": "腾讯元宝",
+                    "url": "https://yuanbao.tencent.com/",
+                    "image": "assets/images/background/bg1.webp"
+                },
+                {
+                    "title": "智谱清言",
+                    "url": "https://chatglm.cn/",
+                    "image": "assets/images/background/bg1.webp"
+                },
+                {
+                    "title": "讯飞星火",
+                    "url": "https://xinghuo.xfyun.cn/",
+                    "image": "assets/images/background/bg1.webp"
+                },
+                {
+                    "title": "ChatGPT",
+                    "url": "https://chatgpt.com/",
+                    "image": "assets/images/background/bg1.webp"
+                },
+                {
+                    "title": "Claude",
+                    "url": "https://claude.ai/",
+                    "image": "assets/images/background/bg1.webp"
+                },
+                {
+                    "title": "Gemini",
+                    "url": "https://gemini.google.com/",
+                    "image": "assets/images/background/bg1.webp"
+                },
+                {
+                    "title": "Grok",
+                    "url": "https://grok.com/",
+                    "image": "assets/images/background/bg1.webp"
+                },
+                {
+                    "title": "Perplexity",
+                    "url": "https://www.perplexity.ai/",
+                    "image": "assets/images/background/bg1.webp"
+                },
+                {
+                    "title": "Microsoft Copilot",
+                    "url": "https://copilot.microsoft.com/",
+                    "image": "assets/images/background/bg1.webp"
+                }
+            ]
+        },
+        {
+            "key": "opensource",
+            "label": "优秀开源项目",
+            "items": [
+                {
+                    "title": "UBAA（智慧北航）",
+                    "url": "https://github.com/BUAASubnet/UBAA",
+                    "image": "assets/images/快速链接/ubaa.webp"
+                },
+                {
+                    "title": "AutoTD（北航 TD 自动打卡）",
+                    "url": "https://github.com/DeNeRATe-cool/AutoTD",
+                    "image": "assets/images/快速链接/autotd.webp"
                 }
             ]
         }

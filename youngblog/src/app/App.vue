@@ -21,7 +21,7 @@
     <div class="route-loader" :class="{ 'is-loading': routeLoading }"></div>
 
     <!-- 主内容区域 -->
-    <div class="app-main">
+    <div ref="main" class="app-main">
       <router-view />
     </div>
 
@@ -62,10 +62,13 @@ import {
   resolveBackgroundImages,
 } from '@/shared/composables/useEntryLoader'
 import { resolveUrl } from '@/shared/utils/url'
+import { usePageMotion } from './usePageMotion'
 
 const route = useRoute()
 const router = useRouter()
 const bgStore = useBackgroundStore()
+const main = ref(null)
+usePageMotion(main)
 
 const backgroundImages = ref([DEFAULT_BACKGROUND_IMAGES[0]])
 const currentBgIndex = ref(0)
@@ -103,31 +106,28 @@ const showFireflies = computed(() => {
   return pages.includes(route.name?.toLowerCase())
 })
 
-// 背景蒙版：分类/链接/公告页毛玻璃，系列页强蒙版；归档页保留首页的清晰照片
-const slideshowClass = computed(() => {
-  const name = route.name?.toLowerCase()
-  if (
-    name === 'categories' ||
-    name === 'quicklinks' ||
-    name === 'announcements' ||
-    name === 'notfound' ||
-    name === 'notfoundcatchall'
-  ) return 'is-frosted'
-  if (name === 'series') return 'is-series'
-  return ''
-})
+// 首页保留清晰轮播与封面光效，其余四个主导航页面共用毛玻璃。
+const frostedPages = new Set([
+  'Archive', 'Categories', 'Series', 'QuickLinks',
+  'Announcements', 'NotFound', 'NotFoundCatchAll',
+])
+const slideshowClass = computed(() => ({ 'is-frosted': frostedPages.has(route.name) }))
 
 // 监听路由切换显示加载条
-router.beforeEach(() => {
-  routeLoading.value = true
-})
-router.afterEach(() => {
-  // 确保加载条至少显示一小段时间，避免闪动
+const offBefore = router.beforeEach((to, from) => {
   clearTimeout(loadingTimer)
+  routeLoading.value = false
+  if (!from.name || to.path === from.path || prefersReducedMotion()) return
   loadingTimer = setTimeout(() => {
-    routeLoading.value = false
-  }, 320)
+    routeLoading.value = true
+  }, 160)
 })
+function stopLoading() {
+  clearTimeout(loadingTimer)
+  routeLoading.value = false
+}
+const offAfter = router.afterEach(stopLoading)
+const offError = router.onError(stopLoading)
 
 // 同步页面标记到 <body>：CSS 依赖 body.home 区分首页布局（侧栏折叠、栅格列数等）
 const syncBodyRouteClass = (name) => {
@@ -188,6 +188,9 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  offBefore()
+  offAfter()
+  offError()
   if (bgInterval) clearInterval(bgInterval)
   clearTimeout(loadingTimer)
   clearTimeout(revealTimer)

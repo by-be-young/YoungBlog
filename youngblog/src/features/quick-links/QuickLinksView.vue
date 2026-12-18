@@ -1,1338 +1,607 @@
 <template>
-  <main class="quick-links-page">
-    <section class="quick-links-section">
-      <header class="quick-links-head">
-        <div class="quick-links-head-copy">
-          <span class="quick-links-eyebrow">LINK ATLAS · 04</span>
-          <h1 class="quick-links-title">{{ i18n.currentTranslations.quick_title }}</h1>
-          <p class="quick-links-meta">
-            <b>{{ categories.length }}</b> {{ i18n.currentTranslations.quick_categories }}
-            <i aria-hidden="true"></i>
-            <b>{{ totalLinks }}</b> {{ i18n.currentTranslations.quick_links_unit }}
-          </p>
-        </div>
-
-        <div class="quick-links-tabs" role="tablist" :aria-label="i18n.currentTranslations.quick_title">
-          <button
-            v-for="(cat, index) in categories"
-            :key="cat.key"
-            type="button"
-            class="quick-links-tab"
-            :class="{ 'is-active': cat.key === selectedKey }"
-            role="tab"
-            :aria-selected="(cat.key === selectedKey).toString()"
-            @click="selectCategory(cat.key)"
+  <DirectoryShell
+    class="quick-links-page"
+    links
+    v-model:search="search"
+    v-model:compact="compact"
+    :count="total"
+    :groups="groups.length"
+    :options="options"
+    :index-label="get('directory_groups')"
+    :active="active"
+    :heading="options.find((item) => item.key === active)?.label"
+    :matches="matches"
+    :placeholder="get('directory_link_search')"
+    :loading="loading"
+    :error="failed ? get('quick_links_load_failed') : ''"
+    :empty="empty"
+    @select="select"
+    @reset="reset"
+    @retry="load"
+  >
+    <template #filters>
+      <p v-if="localOnly" role="status">{{ get('directory_local') }}</p>
+    </template>
+    <div class="collections" :class="{ compact }">
+      <section v-for="group in visible" :key="group.key" class="group" :class="group.key">
+        <h3 v-if="!active || active === 'stars'">
+          <i :class="group.icon" aria-hidden="true"></i>{{ group.label }}
+          <small>{{ group.items.length }}</small>
+        </h3>
+        <div class="grid">
+          <article
+            v-for="item in group.items"
+            :key="item.url"
+            :class="{ pictured: item.cover && !broken.has(item.cover) }"
           >
-            <span class="quick-links-tab-no">{{ String(index + 1).padStart(2, '0') }}</span>
-            <span class="quick-links-tab-label">{{ cat.label || cat.key }}</span>
-            <span class="quick-links-tab-count">{{ cat.items?.length || 0 }}</span>
-          </button>
-        </div>
-      </header>
-
-      <div class="quick-links-layout">
-        <!-- 桌面端侧边栏 -->
-        <aside class="quick-links-sidebar" :aria-label="i18n.currentTranslations.quick_sidebar_label">
-          <div class="quick-links-panel">
-            <div class="quick-links-wheel-wrap" :aria-label="i18n.currentTranslations.quick_category_select">
-              <div
-                ref="wheelRef"
-                class="quick-links-wheel"
-                tabindex="0"
-                role="listbox"
-                :aria-label="i18n.currentTranslations.quick_category_select_hint"
-                @scroll="onWheelScroll('desktop', $event)"
-                @wheel.prevent="onWheelZoom('desktop', $event)"
-                @click="onWheelClick('desktop', $event)"
-                @keydown="onWheelKeydown('desktop', $event)"
+            <div v-if="!compact && item.cover && !broken.has(item.cover)" class="cover">
+              <img :src="item.cover" loading="lazy" alt="" @error="broken.add(item.cover)" />
+            </div>
+            <div class="card-body">
+              <div class="symbol" aria-hidden="true">
+                <i :class="item.icon"></i>
+              </div>
+              <a
+                :href="item.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                :title="item.url"
+                :aria-label="item.title + ' · ' + get('directory_open')"
               >
-                <div
-                  v-for="cat in categories"
-                  :key="cat.key"
-                  class="quick-links-wheel-item"
-                  :class="{ 'is-selected': cat.key === selectedKey }"
-                  :data-key="cat.key"
-                  role="option"
-                  :aria-selected="(cat.key === selectedKey).toString()"
+                <strong
+                  >{{ item.title }}
+                  <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i
+                ></strong>
+                <span>{{ item.host }}</span>
+              </a>
+              <div class="actions">
+                <button
+                  type="button"
+                  :title="get('article_copy_link')"
+                  :aria-label="get('article_copy_link') + ' · ' + item.title"
+                  @click="copy(item.url)"
                 >
-                  {{ cat.label || cat.key }}
-                </div>
+                  <i
+                    :class="copied === item.url ? 'fas fa-check' : 'far fa-copy'"
+                    aria-hidden="true"
+                  ></i>
+                </button>
+                <button
+                  type="button"
+                  class="star"
+                  :aria-pressed="stars.has(item.url)"
+                  :title="get(stars.has(item.url) ? 'directory_unstar' : 'directory_star')"
+                  :aria-label="get('directory_star') + ' · ' + item.title"
+                  @click="toggle(item.url)"
+                >
+                  <i
+                    :class="stars.has(item.url) ? 'fas fa-star' : 'far fa-star'"
+                    aria-hidden="true"
+                  ></i>
+                </button>
               </div>
-              <div class="quick-links-wheel-highlight" aria-hidden="true"></div>
             </div>
-          </div>
-        </aside>
-
-        <!-- 卡片网格（动态渲染容器） -->
-        <div class="quick-links-main">
-          <div ref="gridRef" class="quick-links-grid" :aria-label="i18n.currentTranslations.quick_list_label">
-            <!-- 卡片由 renderCards 动态插入 -->
-          </div>
+          </article>
         </div>
-      </div>
-    </section>
-
-    <!-- 移动端 FAB -->
-    <button
-      v-show="isNarrow"
-      class="quick-links-fab"
-      :aria-label="i18n.currentTranslations.quick_filter_open"
-      @click="openModal"
+      </section>
+    </div>
+    <Teleport to="body"
+      ><div class="toast" v-if="notice" role="status">{{ notice }}</div></Teleport
     >
-      <i class="fas fa-filter"></i>
-    </button>
-
-    <!-- 移动端弹窗 -->
-    <Teleport to="body">
-      <div
-        v-if="modalVisible"
-        class="quick-links-modal"
-        :class="modalState"
-        :aria-hidden="(modalState !== 'open').toString()"
-        @click.self="closeModal(false)"
-      >
-        <div class="quick-links-modal-backdrop" data-role="backdrop"></div>
-        <div class="quick-links-modal-inner" role="dialog" aria-modal="true">
-          <div class="quick-links-modal-body">
-            <div class="quick-links-panel">
-              <div class="quick-links-wheel-wrap" :aria-label="i18n.currentTranslations.quick_category_select">
-                <div
-                  ref="modalWheelRef"
-                  class="quick-links-wheel"
-                  tabindex="0"
-                  role="listbox"
-                  :aria-label="i18n.currentTranslations.quick_category_select_hint"
-                  @scroll="onWheelScroll('modal', $event)"
-                  @wheel.prevent="onWheelZoom('modal', $event)"
-                  @click="onWheelClick('modal', $event)"
-                  @keydown="onWheelKeydown('modal', $event)"
-                >
-                  <div
-                    v-for="cat in categories"
-                    :key="cat.key"
-                    class="quick-links-wheel-item"
-                    :class="{ 'is-selected': cat.key === selectedKey }"
-                    :data-key="cat.key"
-                    role="option"
-                    :aria-selected="(cat.key === selectedKey).toString()"
-                  >
-                    {{ cat.label || cat.key }}
-                  </div>
-                </div>
-                <div class="quick-links-wheel-highlight" aria-hidden="true"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </Teleport>
-  </main>
+  </DirectoryShell>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
-import { resolveUrl } from '@/shared/utils/url'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useI18nStore } from '@/shared/stores/i18nStore'
-const i18n = useI18nStore()
+import { resolveUrl } from '@/shared/utils/url'
+import DirectoryShell from '@/shared/layout/DirectoryShell.vue'
 
-// ---------- 常量 ----------
-const DATA_URL = '/data/quick-links.json'
-const STAGGER_BREAKPOINT = 760
-const CARD_STAGGER_MS = 85
-const MODAL_ANIMATION_MS = 320
-const WHEEL_SCALE = 0.35
+const { get } = useI18nStore()
+const groups = ref([])
+const active = ref('')
+const compact = ref(false)
+const search = ref('')
+const loading = ref(true)
+const failed = ref(false)
+const broken = ref(new Set())
+const stars = ref(new Set())
+const localOnly = ref(false)
+const storageKey = 'youngblog:favorite-links'
+const copied = ref('')
+const notice = ref('')
+let timer
+const controller = new AbortController()
 
-// ---------- 状态 ----------
-const categories = ref([])
-const selectedKey = ref('personal')
-const gridRef = ref(null)
-const wheelRef = ref(null)
-const modalWheelRef = ref(null)
-const isNarrow = ref(false)
-
-const modalVisible = ref(false)
-const modalState = ref('closed') // 'closed' | 'open-prep' | 'open' | 'closing'
-
-let renderLockedUntil = 0
-let lastGridMinHeight = 0
-let gridSwitchToken = 0
-let programmaticScrollUntil = 0
-let snapTimer = null
-let rafPending = false
-let lastRenderAt = 0
-let activeWheelIndex = -1
-let closeTimer = null
-
-const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false
-
-// ---------- 计算属性 ----------
-const currentItems = computed(() => {
-  const cat = categories.value.find(c => c.key === selectedKey.value)
-  return cat?.items || []
-})
-
-const totalLinks = computed(() =>
-  categories.value.reduce((sum, cat) => sum + (cat.items?.length || 0), 0)
-)
-
-const enableStagger = computed(() => {
-  return !isNarrow.value && !prefersReducedMotion && window.innerWidth > STAGGER_BREAKPOINT
-})
-
-// ---------- 工具函数 ----------
-function lockRender(ms) {
-  const until = Date.now() + Math.max(0, ms)
-  if (until > renderLockedUntil) renderLockedUntil = until
+const groupIcons = {
+  friends: 'fas fa-user-group',
+  personal: 'fas fa-user',
+  Beihang: 'fas fa-graduation-cap',
+  Study: 'fas fa-book-open',
+  fun: 'fas fa-gamepad',
+  ai: 'fas fa-wand-magic-sparkles',
+  opensource: 'fas fa-code-branch',
 }
-
-function getWheelItems(wheel) {
-  return wheel ? Array.from(wheel.querySelectorAll('.quick-links-wheel-item')) : []
+const hostIcons = {
+  'github.com': 'fab fa-github',
+  'by-be-young.github.io': 'fas fa-dice',
+  'spoc.buaa.edu.cn': 'fas fa-graduation-cap',
+  'byxt.buaa.edu.cn': 'fas fa-building-columns',
+  'gw.buaa.edu.cn': 'fas fa-wifi',
+  'accoding.buaa.edu.cn': 'fas fa-code',
+  '10.251.255.164': 'fas fa-mug-hot',
+  'www.luogu.com.cn': 'fas fa-laptop-code',
+  'www.bilibili.com': 'fas fa-tv',
+  'prts.wiki': 'fas fa-chess-rook',
+  'wiki.skland.com': 'fas fa-dice-d20',
+  'chat.deepseek.com': 'fas fa-water',
+  'www.kimi.com': 'fas fa-moon',
+  'www.doubao.com': 'fas fa-comment-dots',
+  'www.qianwen.com': 'fas fa-atom',
+  'yiyan.baidu.com': 'fas fa-paw',
+  'yuanbao.tencent.com': 'fas fa-gem',
+  'chatglm.cn': 'fas fa-brain',
+  'xinghuo.xfyun.cn': 'fas fa-fire',
+  'chatgpt.com': 'fas fa-robot',
+  'claude.ai': 'fas fa-feather-pointed',
+  'gemini.google.com': 'fas fa-globe',
+  'grok.com': 'fas fa-bolt',
+  'www.perplexity.ai': 'fas fa-magnifying-glass',
+  'copilot.microsoft.com': 'fas fa-wand-magic-sparkles',
+  'softwhere.top': 'fas fa-box-archive',
+  'staging-learn.be-young.top': 'fas fa-chalkboard-user',
 }
-
-function findClosestIndex(wheel) {
-  if (!wheel) return -1
-  const items = getWheelItems(wheel)
-  if (items.length === 0) return -1
-  const centerY = wheel.scrollTop + wheel.clientHeight / 2
-  let bestIdx = 0
-  let bestDist = Infinity
-  items.forEach((item, idx) => {
-    const itemCenter = item.offsetTop + item.offsetHeight / 2
-    const dist = Math.abs(itemCenter - centerY)
-    if (dist < bestDist) {
-      bestDist = dist
-      bestIdx = idx
-    }
-  })
-  return bestIdx
-}
-
-function apply3DVisuals(wheel) {
-  if (!wheel) return
-  const items = getWheelItems(wheel)
-  if (items.length === 0) return
-  const centerY = wheel.scrollTop + wheel.clientHeight / 2
-  items.forEach(item => {
-    const itemCenter = item.offsetTop + item.offsetHeight / 2
-    const baseH = Math.max(item.offsetHeight, 1)
-    const dy = (itemCenter - centerY) / baseH
-    const abs = Math.min(Math.abs(dy), 3)
-    if (item.classList.contains('is-selected')) {
-      item.style.opacity = '1'
-      item.style.transform = 'translateZ(0) scale(1.06)'
-      item.style.filter = 'none'
-      return
-    }
-    const rotate = Math.max(-28, Math.min(28, dy * 12))
-    const scale = 1 - abs * 0.08
-    const opacity = 1 - abs * 0.22
-    const blur = abs * 0.18
-    item.style.opacity = String(Math.max(0.25, opacity))
-    item.style.transform = `translateZ(0) rotateX(${rotate}deg) scale(${scale})`
-    item.style.filter = blur > 0.02 ? `blur(${blur}px)` : 'none'
-  })
-}
-
-function setSelected(wheel, index) {
-  if (!wheel) return null
-  const items = getWheelItems(wheel)
-  if (items.length === 0) return null
-  const safe = Math.max(0, Math.min(index, items.length - 1))
-  items.forEach((item, idx) => {
-    const selected = idx === safe
-    item.classList.toggle('is-selected', selected)
-    item.setAttribute('aria-selected', selected ? 'true' : 'false')
-  })
-  apply3DVisuals(wheel)
-  return items[safe] || null
-}
-
-function scrollToCenter(wheel, item, behavior = 'smooth') {
-  if (!wheel || !item) return
-  const target = item.offsetTop + item.offsetHeight / 2 - wheel.clientHeight / 2
-  const top = Math.max(0, Math.min(target, wheel.scrollHeight - wheel.clientHeight))
+function parseLink(item, icon) {
+  if (!item?.title) return null
+  let url
   try {
-    wheel.scrollTo({ top, behavior })
+    url = new URL(item.url)
   } catch {
-    wheel.scrollTop = top
+    return null
+  }
+  if (!['https:', 'http:'].includes(url.protocol)) return null
+  const cover =
+    item.image && item.image !== 'assets/images/background/bg1.webp' ? resolveUrl(item.image) : ''
+  return {
+    title: item.title,
+    url: item.url,
+    host: url.hostname.replace(/^www\./, ''),
+    cover,
+    icon: hostIcons[url.hostname] || icon,
   }
 }
 
-function adjustPadding(wheel) {
-  if (!wheel) return
-  const first = wheel.querySelector('.quick-links-wheel-item')
-  if (!first) return
-  const itemH = first.getBoundingClientRect().height || first.offsetHeight || 0
-  if (!itemH) return
-  const pad = Math.max(0, Math.round(wheel.clientHeight / 2 - itemH / 2))
-  wheel.style.paddingTop = `${pad}px`
-  wheel.style.paddingBottom = `${pad}px`
-}
-
-function updateSticky() {
-  const sidebar = document.querySelector('.quick-links-sidebar')
-  if (!sidebar) return
-  if (window.innerWidth > STAGGER_BREAKPOINT) {
-    sidebar.classList.remove('no-sticky')
-    return
-  }
-  const topOffset = 60 + 12
-  const avail = window.innerHeight - topOffset - 24
-  const h = sidebar.getBoundingClientRect().height
-  sidebar.classList.toggle('no-sticky', h > avail)
-}
-
-// ---------- 卡片渲染（直接操作 DOM，保持与老代码一致） ----------
-async function renderCards(items) {
-  if (!gridRef.value) return
-  const grid = gridRef.value
-  const doStagger = enableStagger.value
-
-  // 记录当前高度
-  const h = grid.getBoundingClientRect().height
-  if (Number.isFinite(h) && h > lastGridMinHeight) lastGridMinHeight = h
-
-  // 取消进行中的动画
-  if (typeof grid.animate === 'function') {
-    grid.getAnimations().forEach((a) => a.cancel())
-  }
-
-  // 直接渲染（无动画、reduced motion、页面不可见时）
-  if (prefersReducedMotion || typeof grid.animate !== 'function' || document.visibilityState === 'hidden') {
-    performRender()
-    return
-  }
-
-  // 淡出 -> 渲染 -> 淡入
-  const token = ++gridSwitchToken
-  const fadeOut = grid.animate([{ opacity: 1 }, { opacity: 0 }], {
-    duration: 200,
-    easing: 'cubic-bezier(0.4, 0, 1, 1)',
-    fill: 'forwards',
-  })
-
-  let committed = false
-  const commit = () => {
-    if (committed || token !== gridSwitchToken) return
-    committed = true
-    performRender()
-    const fadeIn = grid.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 320,
-      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-      fill: 'both',
-    })
-    fadeIn.onfinish = () => {
-      if (token !== gridSwitchToken) return
-      grid.style.opacity = ''
-    }
-    // 动画被浏览器暂停时兜底，避免网格一直空着或停在透明态
-    setTimeout(() => {
-      if (token !== gridSwitchToken) return
-      grid.getAnimations().forEach((a) => a.cancel())
-      grid.style.opacity = ''
-    }, 380)
-  }
-
-  fadeOut.onfinish = commit
-  setTimeout(commit, 240)
-
-  function performRender() {
-    grid.innerHTML = ''
-    if (!Array.isArray(items) || items.length === 0) {
-      const empty = document.createElement('div')
-      empty.className = 'link-empty'
-      empty.textContent = i18n.get('quick_no_links')
-      grid.appendChild(empty)
-      if (lastGridMinHeight > 0) grid.style.minHeight = `${Math.round(lastGridMinHeight)}px`
-      return
-    }
-
-    const createdCards = []
-    items.forEach((item, index) => {
-      const title = item?.title ? String(item.title) : i18n.get('link_unnamed')
-      const url = item?.url ? String(item.url) : '#'
-      const image = item?.image ? String(item.image) : ''
-
-      const a = document.createElement('a')
-      a.className = 'link-card'
-      a.style.setProperty('--ql-card-index', String(index))
-      if (doStagger) {
-        a.classList.add('link-card-pre-enter')
-        a.style.setProperty('--ql-card-delay', `${index * CARD_STAGGER_MS}ms`)
-      }
-      a.href = url
-      a.target = '_blank'
-      a.rel = 'noopener noreferrer'
-      a.innerHTML = `
-        <div class="link-card-media"><img src="${image}" alt="${title}"></div>
-        <div class="link-card-body">
-          <div class="link-card-title">${title}</div>
-          <div class="link-card-url">${url}</div>
-        </div>
-      `
-      grid.appendChild(a)
-      if (doStagger) createdCards.push(a)
-    })
-
-    if (doStagger && createdCards.length > 0) {
-      requestAnimationFrame(() => {
-        createdCards.forEach(card => card.classList.add('link-card-enter-active'))
-      })
-    }
-
-    // 保持最小高度
-    if (lastGridMinHeight > 0) {
-      try {
-        const newH = grid.getBoundingClientRect().height
-        if (Number.isFinite(newH) && newH < lastGridMinHeight) {
-          grid.style.minHeight = `${Math.round(lastGridMinHeight)}px`
-        } else {
-          lastGridMinHeight = newH
-          grid.style.minHeight = ''
-        }
-      } catch {
-        grid.style.minHeight = `${Math.round(lastGridMinHeight)}px`
-      }
-    }
-  }
-}
-
-// ---------- 核心更新 ----------
-function selectCategory(key) {
-  if (!key || key === selectedKey.value) return
-  selectedKey.value = key
-  nextTick(() => renderCards(currentItems.value))
-}
-
-function updateSelection(wheel, index, shouldRender = false) {
-  const item = setSelected(wheel, index)
-  if (!item) return
-  const items = getWheelItems(wheel)
-  activeWheelIndex = items.indexOf(item)
-
-  if (shouldRender) {
-    const key = item.dataset.key
-    if (key && key !== selectedKey.value) {
-      selectedKey.value = key
-      nextTick(() => renderCards(currentItems.value))
-    }
-  }
-}
-
-function scheduleVisuals(wheel) {
-  if (!wheel || rafPending) return
-  rafPending = true
-  requestAnimationFrame(() => {
-    rafPending = false
-    apply3DVisuals(wheel)
-  })
-}
-
-function recenter(wheel) {
-  if (!wheel) return
-  const selected = wheel.querySelector('.quick-links-wheel-item.is-selected') ||
-    wheel.querySelector('.quick-links-wheel-item')
-  if (!selected) return
-  const idx = getWheelItems(wheel).indexOf(selected)
-  if (idx < 0) return
-  updateSelection(wheel, idx, true)
-  lockRender(240)
-  programmaticScrollUntil = Date.now() + 260
-  scrollToCenter(wheel, selected, 'auto')
-  apply3DVisuals(wheel)
-}
-
-// ---------- 事件处理 ----------
-function onWheelScroll(source, event) {
-  const wheel = event.target
-  scheduleVisuals(wheel)
-
-  const now = Date.now()
-  const allowRender = now >= programmaticScrollUntil && now >= renderLockedUntil
-  const idx = findClosestIndex(wheel)
-  if (idx !== -1 && idx !== activeWheelIndex) {
-    const shouldRender = allowRender && (now - lastRenderAt) > 120
-    updateSelection(wheel, idx, shouldRender)
-    if (shouldRender) lastRenderAt = now
-  }
-
-  if (snapTimer) clearTimeout(snapTimer)
-  snapTimer = setTimeout(() => {
-    if (Date.now() < renderLockedUntil) return
-    const snapIdx = findClosestIndex(wheel)
-    if (snapIdx === -1) return
-    updateSelection(wheel, snapIdx, true)
-    lastRenderAt = Date.now()
-    const items = getWheelItems(wheel)
-    programmaticScrollUntil = Date.now() + 240
-    scrollToCenter(wheel, items[snapIdx], 'smooth')
-  }, 120)
-}
-
-function onWheelZoom(source, event) {
-  const wheel = source === 'desktop' ? wheelRef.value : modalWheelRef.value
-  if (!wheel || typeof event.deltaY !== 'number' || event.deltaY === 0) return
-  const base = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
-  const scaled = base * WHEEL_SCALE
-  const clamped = Math.max(-90, Math.min(90, scaled))
-  wheel.scrollTop += clamped
-}
-
-function onWheelClick(source, event) {
-  const wheel = source === 'desktop' ? wheelRef.value : modalWheelRef.value
-  const target = event.target
-  if (!(target instanceof Element)) return
-  const item = target.closest('.quick-links-wheel-item')
-  if (!item) return
-  const items = getWheelItems(wheel)
-  const idx = items.indexOf(item)
-  if (idx === -1) return
-  updateSelection(wheel, idx, true)
-  programmaticScrollUntil = Date.now() + 240
-  scrollToCenter(wheel, item, 'smooth')
-  wheel.focus()
-
-  if (source === 'modal') {
-    setTimeout(() => closeModal(false), 180)
-  }
-}
-
-function onWheelKeydown(source, event) {
-  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-  const wheel = source === 'desktop' ? wheelRef.value : modalWheelRef.value
-  if (activeWheelIndex < 0) return
-  event.preventDefault()
-  const items = getWheelItems(wheel)
-  const delta = event.key === 'ArrowUp' ? -1 : 1
-  const next = Math.max(0, Math.min(activeWheelIndex + delta, items.length - 1))
-  updateSelection(wheel, next, true)
-  programmaticScrollUntil = Date.now() + 240
-  scrollToCenter(wheel, items[next], 'smooth')
-}
-
-// ---------- 弹窗控制 ----------
-function openModal() {
-  if (modalVisible.value) return
-  if (closeTimer) { clearTimeout(closeTimer); closeTimer = null }
-  lockRender(MODAL_ANIMATION_MS + 260)
-  modalVisible.value = true
-  modalState.value = 'open-prep'
-  document.body.style.overflow = 'hidden'
-
-  nextTick(() => {
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        modalState.value = 'open'
-        const wheel = modalWheelRef.value
-        if (wheel) {
-          adjustPadding(wheel)
-          lockRender(220)
-          recenter(wheel)
-          setTimeout(() => recenter(wheel), 120)
-        }
-      })
-    })
-  })
-}
-
-function closeModal(immediate = false) {
-  if (!modalVisible.value) return
-  if (closeTimer) { clearTimeout(closeTimer); closeTimer = null }
-  if (immediate) {
-    modalState.value = 'closed'
-    modalVisible.value = false
-    document.body.style.overflow = ''
-    return
-  }
-  modalState.value = 'closing'
-  closeTimer = setTimeout(() => {
-    modalState.value = 'closed'
-    modalVisible.value = false
-    document.body.style.overflow = ''
-    closeTimer = null
-  }, MODAL_ANIMATION_MS)
-}
-
-// ---------- 数据加载 ----------
-async function fetchData() {
+async function load() {
+  loading.value = true
+  failed.value = false
   try {
-    const res = await fetch(resolveUrl(DATA_URL), { cache: 'no-store' })
+    const res = await fetch(resolveUrl('data/quick-links.json'), {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+    if (!res.ok) throw new Error('HTTP ' + res.status)
     const data = await res.json()
-    if (data && Array.isArray(data.categories)) {
-      categories.value = data.categories
-      const preferred = 'personal'
-      const found = data.categories.findIndex(c => c.key === preferred)
-      const initialKey = found !== -1 ? preferred : (data.categories[0]?.key || 'personal')
-      selectedKey.value = initialKey
-      activeWheelIndex = found !== -1 ? found : 0
-
-      await nextTick()
-      const wheel = wheelRef.value
-      if (wheel && data.categories.length > 0) {
-        adjustPadding(wheel)
-        setSelected(wheel, activeWheelIndex)
-        const items = getWheelItems(wheel)
-        const initialEl = items[activeWheelIndex]
-        if (initialEl) {
-          programmaticScrollUntil = Date.now() + 120
-          scrollToCenter(wheel, initialEl, 'auto')
-          apply3DVisuals(wheel)
+    groups.value = data.categories
+      .map((group) => {
+        const icon = groupIcons[group.key] || 'fas fa-link'
+        return {
+          ...group,
+          icon,
+          items: group.items.map((item) => parseLink(item, icon)).filter(Boolean),
         }
-        renderCards(currentItems.value)
-      }
-      updateSticky()
-    }
-  } catch (e) {
-    console.error('[QuickLinks] 加载失败:', e)
-    if (gridRef.value) {
-      gridRef.value.innerHTML = `<div class="link-empty">${i18n.get('quick_links_load_failed')}</div>`
-    }
+      })
+      .sort((a, b) => Number(b.key === 'personal') - Number(a.key === 'personal'))
+  } catch (error) {
+    if (error.name !== 'AbortError') failed.value = true
+  } finally {
+    loading.value = false
   }
 }
+const sections = computed(() =>
+  groups.value.map((group) => {
+    const key = 'quick_' + group.key.toLowerCase()
+    return {
+      ...group,
+      label: get(key) === key ? group.label || group.key : get(key),
+      count: group.items.length,
+    }
+  }),
+)
+const all = computed(() => groups.value.flatMap((group) => group.items))
+const total = computed(() => all.value.length)
+const favoriteCount = computed(() => all.value.filter((item) => stars.value.has(item.url)).length)
+const options = computed(() => [
+  { key: '', icon: 'fas fa-layer-group', label: get('directory_all_links'), count: total.value },
+  { key: 'stars', icon: 'fas fa-star', label: get('directory_stars'), count: favoriteCount.value },
+  ...sections.value,
+])
+const visible = computed(() => {
+  const q = search.value.toLowerCase().trim()
+  return sections.value
+    .filter((group) => !active.value || active.value === 'stars' || group.key === active.value)
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) =>
+          (active.value !== 'stars' || stars.value.has(item.url)) &&
+          [item.title, item.url, group.label].some((text) => text.toLowerCase().includes(q)),
+      ),
+    }))
+    .filter((group) => group.items.length)
+})
+const matches = computed(() => visible.value.reduce((sum, group) => sum + group.items.length, 0))
+const empty = computed(() => {
+  if (active.value === 'stars' && !favoriteCount.value) return get('directory_no_stars')
+  return get(search.value.trim() ? 'directory_no_links' : 'quick_no_links')
+})
 
-// ---------- 响应式 ----------
-function handleResize() {
-  const narrow = window.innerWidth <= STAGGER_BREAKPOINT
-  isNarrow.value = narrow
-
-  const wheel = wheelRef.value
-  if (wheel) {
-    adjustPadding(wheel)
-    scheduleVisuals(wheel)
-  }
-
-  if (modalVisible.value && modalWheelRef.value) {
-    adjustPadding(modalWheelRef.value)
-    scheduleVisuals(modalWheelRef.value)
-  }
-
-  updateSticky()
-
-  if (!narrow && modalVisible.value) {
-    closeModal(true)
+function select(key) {
+  active.value = key
+  if (window.scrollY > 0) window.scrollTo({ top: 0 })
+}
+function reset() {
+  search.value = ''
+  select('')
+}
+function toggle(url) {
+  if (stars.value.has(url)) stars.value.delete(url)
+  else stars.value.add(url)
+  try {
+    localStorage.setItem(storageKey, JSON.stringify([...stars.value]))
+    localOnly.value = false
+  } catch {
+    localOnly.value = true
   }
 }
-
-// ---------- 生命周期 ----------
+async function copy(url) {
+  try {
+    await navigator.clipboard.writeText(url)
+    copied.value = url
+    notice.value = get('export_done_copy')
+  } catch {
+    copied.value = ''
+    notice.value = get('export_copy_failed')
+  }
+  clearTimeout(timer)
+  timer = setTimeout(() => {
+    notice.value = ''
+    copied.value = ''
+  }, 1800)
+}
 onMounted(() => {
-  isNarrow.value = window.innerWidth <= STAGGER_BREAKPOINT
-  fetchData()
-  window.addEventListener('resize', handleResize)
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || '[]')
+    if (Array.isArray(saved)) stars.value = new Set(saved)
+  } catch {
+    localOnly.value = true
+  }
+  load()
 })
-
 onUnmounted(() => {
-  window.removeEventListener('resize', handleResize)
-  if (snapTimer) clearTimeout(snapTimer)
-  if (closeTimer) clearTimeout(closeTimer)
-})
-
-watch(() => i18n.lang, () => {
-  if (gridRef.value) renderCards(currentItems.value)
+  controller.abort()
+  clearTimeout(timer)
 })
 </script>
 
 <style scoped>
-/* ========== 布局和侧边栏样式（scoped） ========== */
-.quick-links-page {
-  --primary-color: #c84070;
-  --secondary-color: #58d8b2;
-  --ql-pink: #ffb6c9;
-  --ql-peach: #ffd2a6;
-  --ql-mint: #a7f3d0;
-  --ql-sky: #9ad7ff;
-  --ql-lavender: #c7b6ff;
-  --ql-text: #17222f;
-  --ql-muted: rgba(23, 34, 47, 0.58);
-  --ql-shadow: 0 18px 44px rgba(23, 34, 47, 0.12);
-  --ql-border: linear-gradient(135deg, rgba(255, 182, 201, 0.95), rgba(199, 182, 255, 0.9) 52%, rgba(167, 243, 208, 0.92));
-  --transition: 0.3s ease;
-  min-height: 100vh;
-  position: relative;
+.collections {
+  --tone: #5b629d;
+  --tint: #e6e7fb;
 }
-
-.quick-links-section {
-  padding-top: 80px;
-  padding-bottom: 40px;
-  padding-left: 20px;
-  padding-right: 20px;
+.group + .group {
+  margin-top: 1.6rem;
 }
-
-.quick-links-layout {
-  max-width: 1200px;
-  margin: 0 auto;
-  display: flex;
-  gap: 22px;
-  align-items: flex-start;
+.friends {
+  --tone: #ae4f7b;
+  --tint: #fce1e8;
 }
-
-.quick-links-sidebar {
-  width: 300px;
-  flex: 0 0 300px;
-  position: sticky;
-  top: 50vh;
-  transform: translateY(-50%);
-  z-index: 5;
+.Beihang {
+  --tone: #3876a5;
+  --tint: #dcefff;
 }
-.quick-links-sidebar.no-sticky {
-  position: static !important;
-  top: auto !important;
-  transform: none !important;
+.Study {
+  --tone: #317964;
+  --tint: #d8f3e5;
 }
-
-.quick-links-panel {
-  position: relative;
-  backdrop-filter: blur(14px);
-  border-radius: 26px;
-  border: 2px solid transparent;
-  background:
-    linear-gradient(to bottom,
-      rgba(253, 249, 242, 0.97) 0%,
-      rgba(253, 247, 238, 0.93) 50%,
-      rgba(253, 249, 242, 0.97) 100%) padding-box,
-    var(--ql-border) border-box;
-  box-shadow: var(--ql-shadow);
-  overflow: hidden;
-  padding: 18px;
+.fun {
+  --tone: #ad6034;
+  --tint: #ffebd6;
 }
-
-.quick-links-wheel-wrap {
-  position: relative;
-  z-index: 1;
+.ai {
+  --tone: #7856b0;
+  --tint: #ede2fc;
 }
-
-.quick-links-wheel {
-  --wheel-item-height: 58px;
-  height: 600px;
-  padding: 136px 12px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-snap-type: y mandatory;
-  scroll-behavior: smooth;
-  border-radius: 16px;
-  background: linear-gradient(to bottom,
-      rgba(253, 249, 242, 0) 0%,
-      rgba(253, 249, 242, 0.88) 50%,
-      rgba(253, 249, 242, 0) 100%);
-  border: 1px solid rgba(23, 34, 47, 0.06);
-  backdrop-filter: blur(10px);
-  position: relative;
-  z-index: 2;
-  scrollbar-width: none;
-  perspective: 560px;
-  transform-style: preserve-3d;
+.opensource {
+  --tone: #2b7280;
+  --tint: #d8edf2;
 }
-.quick-links-wheel::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-}
-.quick-links-wheel:focus-visible {
-  outline: 2px solid rgba(200, 64, 112, 0.45);
-  outline-offset: 3px;
-}
-
-.quick-links-wheel-item {
-  height: var(--wheel-item-height);
-  scroll-snap-align: center;
+h3 {
   display: flex;
   align-items: center;
-  justify-content: center;
-  border-radius: 16px;
-  padding: 0 14px;
-  margin: 6px 0;
-  border: 1px solid rgba(23, 34, 47, 0.06);
-  background: rgba(253, 249, 242, 0.62);
-  color: var(--ql-text);
-  font-weight: 900;
-  letter-spacing: 0.6px;
-  cursor: pointer;
-  user-select: none;
-  transition: transform 120ms ease, opacity 120ms ease, filter 120ms ease, background 180ms ease, color 180ms ease;
-  will-change: transform, opacity;
-  backface-visibility: hidden;
-  transform-style: preserve-3d;
+  gap: 0.62rem;
+  font-size: 1.06rem;
+  color: var(--ink);
+  margin-bottom: 0.8rem;
 }
-.quick-links-wheel-item.is-selected {
-  background: linear-gradient(135deg, #ffc4d4, #dccfff 52%, #bff5e2);
-  color: var(--ql-text);
-  border-color: rgba(255, 255, 255, 0.55);
-  transform: scale(1.06);
-  filter: none;
-  opacity: 1;
-  box-shadow: 0 12px 26px rgba(200, 64, 112, 0.14);
+h3 i {
+  color: var(--tone);
+  font-size: 0.95em;
 }
-
-.quick-links-wheel-highlight {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  height: 66px;
-  border-radius: 16px;
-  border: 3px solid transparent;
-  background:
-    linear-gradient(transparent, transparent) padding-box,
-    var(--ql-border) border-box;
-  box-shadow: none;
-  z-index: 1;
-  pointer-events: none;
-}
-
-.quick-links-main {
-  flex: 1;
-  min-width: 0;
-  min-height: calc(100vh - 140px);
-  max-height: calc(100vh - 140px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  scrollbar-width: none;
-}
-.quick-links-main::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-}
-
-.quick-links-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  align-content: start;
-  min-height: calc(100vh - 140px);
-  will-change: opacity, transform;
-}
-@media (max-width: 980px) {
-  .quick-links-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ========== 卡片样式（穿透 scoped，确保动态元素生效） ========== */
-.quick-links-grid :deep(.link-card) {
-  text-decoration: none;
-  color: inherit;
-  display: block;
-  position: relative;
-  border-radius: 24px;
-  overflow: hidden;
-  border: 2px solid transparent;
-  background:
-    linear-gradient(rgba(253, 249, 242, 0.9), rgba(253, 247, 238, 0.86)) padding-box,
-    var(--ql-border) border-box;
-  box-shadow: 0 12px 28px rgba(23, 34, 47, 0.1);
-  transition: var(--transition);
-}
-.quick-links-grid :deep(.link-card:hover) {
-  transform: translateY(-3px);
-  box-shadow: 0 20px 40px rgba(23, 34, 47, 0.16);
-}
-
-.quick-links-grid :deep(.link-card-media) {
-  height: 170px;
-  overflow: hidden;
-  position: relative;
-}
-.quick-links-grid :deep(.link-card-media::after) {
+h3::after {
   content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 78px;
-  background: linear-gradient(to bottom, rgba(253, 249, 242, 0) 0%, rgba(253, 249, 242, 0.94) 100%);
-  pointer-events: none;
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--tone), transparent);
+  opacity: 0.36;
 }
-.quick-links-grid :deep(.link-card-media img) {
+small {
+  font:
+    600 0.8rem 'Segoe UI',
+    sans-serif;
+  color: var(--muted);
+}
+.grid {
+  display: grid;
+  gap: 0.92rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.personal .grid,
+.Study .grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+article {
+  border-radius: 18px;
+  overflow: hidden;
+  position: relative;
+  border: 1px solid transparent;
+  transition: background-color 0.2s;
+  display: flex;
+  flex-direction: column;
+}
+article:hover,
+article:focus-within {
+  background-color: #ffffff70;
+}
+.cover {
+  height: 7rem;
+  background: var(--tint);
+  overflow: hidden;
+  border-radius: 15px;
+}
+img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.4s;
 }
-
-.quick-links-grid :deep(.link-card-body) {
-  padding: 16px 18px 18px 18px;
+article:hover img {
+  transform: scale(1.05);
 }
-.quick-links-grid :deep(.link-card-title) {
-  font-size: 1.12rem;
-  font-weight: 900;
-  color: #c84070;
-  margin-bottom: 8px;
-}
-.quick-links-grid :deep(.link-card-url) {
-  font-size: 0.95rem;
-  color: var(--ql-muted);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.quick-links-grid :deep(.link-empty) {
-  background: rgba(253, 249, 242, 0.9);
-  border-radius: 24px;
-  padding: 18px;
-  border: 2px solid transparent;
-  background:
-    linear-gradient(rgba(253, 249, 242, 0.9), rgba(253, 247, 238, 0.86)) padding-box,
-    var(--ql-border) border-box;
-  box-shadow: 0 12px 28px rgba(23, 34, 47, 0.1);
-  color: var(--ql-muted);
-  font-weight: 700;
-  grid-column: 1 / -1;
-}
-
-/* 卡片入场动画 */
-@media (min-width: 761px) {
-  .quick-links-grid :deep(.link-card-pre-enter) {
-    opacity: 0;
-    transform: translateY(14px);
-    transition:
-      opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 0.3s ease;
-    transition-delay: var(--ql-card-delay, 0ms);
-  }
-  .quick-links-grid :deep(.link-card-pre-enter.link-card-enter-active) {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .quick-links-grid :deep(.link-card-pre-enter) {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-}
-
-/* FAB */
-.quick-links-fab {
-  display: none;
-  position: fixed;
-  bottom: 20px;
-  right: 20px;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-  color: #fff;
+.card-body {
+  display: flex;
+  gap: 0.65rem;
   align-items: center;
-  justify-content: center;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
-  z-index: 1600;
-  border: none;
-  cursor: pointer;
-  font-size: 1.25rem;
+  padding: 1rem 0.9rem;
+  flex: 1;
 }
-
-/* 弹窗样式（scoped） */
-.quick-links-modal {
-  position: fixed;
-  inset: 0;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  z-index: 1650;
-  pointer-events: none;
+.symbol {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(closest-side, var(--tint), transparent);
+  color: var(--tone);
+  width: 2.9rem;
+  height: 2.9rem;
+  font-size: 1.38rem;
+  flex: none;
 }
-.quick-links-modal .quick-links-modal-backdrop {
+a {
+  color: var(--ink);
+  flex: 1;
+  min-width: 0;
+}
+a::after {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.42);
-  opacity: 0;
-  transition: opacity 240ms ease;
+  content: '';
 }
-.quick-links-modal .quick-links-modal-inner {
-  position: relative;
-  width: min(92%, 380px);
-  max-height: 86vh;
-  background: rgba(255, 255, 255, 0.98);
-  border-radius: 12px;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
-  transform-origin: right bottom;
-  transform: translate3d(72px, 72px, 0) scale(0.72);
-  opacity: 0;
-  transition: transform 300ms cubic-bezier(.2, .9, .25, 1), opacity 240ms ease;
-  overflow: auto;
+article:has(a:focus-visible) {
+  outline: 3px solid var(--rose);
 }
-.quick-links-modal .quick-links-modal-body {
-  width: min(92vw, 380px);
-  padding: 8px;
-}
-
-.quick-links-modal.open-prep,
-.quick-links-modal.open,
-.quick-links-modal.closing {
+strong {
   display: flex;
-  pointer-events: auto;
+  align-items: baseline;
+  gap: 0.25rem;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
-.quick-links-modal.open .quick-links-modal-backdrop {
-  opacity: 1;
+strong i {
+  font-size: 0.66em;
+  color: var(--tone);
+  flex: none;
 }
-.quick-links-modal.open .quick-links-modal-inner {
-  transform: translate3d(0, 0, 0) scale(1);
-  opacity: 1;
+a:hover {
+  color: var(--tone);
 }
-.quick-links-modal.closing .quick-links-modal-backdrop {
-  opacity: 0;
-}
-.quick-links-modal.closing .quick-links-modal-inner {
-  transform: translate3d(72px, 72px, 0) scale(0.72);
-  opacity: 0;
-}
-
-/* 响应式 */
-@media (max-width: 760px) {
-  .quick-links-section {
-    padding-left: 10px;
-    padding-right: 10px;
-  }
-  .quick-links-layout {
-    flex-direction: column;
-    --ql-side-width: min(820px, calc(100vw - 12px));
-    align-items: center;
-  }
-  .quick-links-sidebar {
-    display: none !important;
-  }
-  .quick-links-fab {
-    display: inline-flex !important;
-  }
-  .quick-links-grid {
-    grid-template-columns: 1fr;
-    width: 100%;
-    max-width: var(--ql-side-width);
-    margin: 0 auto;
-  }
-  .quick-links-main {
-    width: 100%;
-  }
-}
-
-/* ================= 重构：链接图谱（顶部索引 + 三列卡片） ================= */
-.quick-links-section {
-  padding: 96px 24px 64px;
-}
-
-.quick-links-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 28px;
-  max-width: 1200px;
-  margin: 0 auto 26px;
-}
-
-.quick-links-head-copy {
-  flex: 0 1 420px;
-  min-width: 260px;
-}
-
-.quick-links-eyebrow {
+a span {
   display: block;
-  margin-bottom: 9px;
-  font-family: var(--font-ui);
-  font-size: 0.56rem;
-  font-weight: 700;
-  letter-spacing: 0.28em;
-  color: rgba(23, 34, 47, 0.4);
-}
-
-.quick-links-title {
-  margin: 0;
-  font-size: clamp(2.4rem, 4.6vw, 3.5rem);
-  font-weight: 900;
-  line-height: 1.02;
-  letter-spacing: -0.01em;
-  background: linear-gradient(100deg, #c84070 0%, #a08cff 52%, #58d8b2 100%);
-  background-size: 180% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 12px 26px rgba(23, 34, 47, 0.1));
-}
-
-.quick-links-meta {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 12px 0 0;
-  font-family: var(--font-ui);
-  font-size: 0.68rem;
-  letter-spacing: 0.1em;
-  color: rgba(23, 34, 47, 0.46);
-}
-
-.quick-links-meta b {
-  font-size: 0.94rem;
-  font-weight: 800;
-  color: var(--ql-text);
-}
-
-.quick-links-meta i {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: rgba(23, 34, 47, 0.28);
-}
-
-.quick-links-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-  flex: 1 1 520px;
-}
-
-.quick-links-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 38px;
-  padding: 0 11px 0 9px;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 999px;
-  background: rgba(253, 249, 242, 0.62);
-  color: var(--ql-text);
-  font-family: var(--font-ui);
-  cursor: pointer;
-  transition:
-    background 220ms ease,
-    border-color 220ms ease,
-    box-shadow 220ms ease,
-    transform 220ms ease;
-}
-
-.quick-links-tab:hover {
-  transform: translateY(-2px);
-  background: rgba(253, 249, 242, 0.9);
-  border-color: rgba(255, 255, 255, 0.86);
-  box-shadow: 0 10px 22px rgba(23, 34, 47, 0.09);
-}
-
-.quick-links-tab.is-active {
-  border-color: rgba(200, 64, 112, 0.22);
-  background:
-    linear-gradient(135deg, rgba(255, 226, 235, 0.9), rgba(247, 241, 255, 0.9) 52%, rgba(226, 249, 241, 0.9));
-  box-shadow: 0 12px 26px rgba(200, 64, 112, 0.1);
-}
-
-.quick-links-tab-no {
-  font-size: 0.54rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: rgba(23, 34, 47, 0.38);
-}
-
-.quick-links-tab-label {
-  font-size: 0.74rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  margin-top: 0.34rem;
+  color: var(--muted);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font:
+    0.8rem 'Segoe UI',
+    sans-serif;
 }
-
-.quick-links-tab-count {
-  min-width: 19px;
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: rgba(23, 34, 47, 0.08);
-  font-size: 0.54rem;
-  font-weight: 700;
-  text-align: center;
-  color: rgba(23, 34, 47, 0.54);
-}
-
-.quick-links-layout {
-  display: block;
-  padding-left: 0 !important;
-}
-
-.quick-links-sidebar {
-  display: none !important;
-}
-
-.quick-links-main {
-  min-height: 0;
-  max-height: none;
-  overflow: visible;
-}
-
-.quick-links-grid {
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 22px;
-  min-height: 0 !important;
-}
-
-.quick-links-grid :deep(.link-card) {
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  border-radius: 26px;
-  background:
-    linear-gradient(160deg, rgba(255, 253, 248, 0.94), rgba(253, 246, 236, 0.86));
-  box-shadow:
-    0 16px 36px rgba(23, 34, 47, 0.11),
-    0 1px 0 rgba(255, 255, 255, 0.72) inset;
-}
-
-.quick-links-grid :deep(.link-card:hover) {
-  transform: translateY(-4px);
-  box-shadow:
-    0 24px 50px rgba(23, 34, 47, 0.16),
-    0 1px 0 rgba(255, 255, 255, 0.72) inset;
-}
-
-.quick-links-grid :deep(.link-card-media) {
-  height: 164px;
-  background:
-    radial-gradient(120% 120% at 12% 8%, rgba(255, 211, 138, 0.28), transparent 55%),
-    radial-gradient(120% 120% at 88% 92%, rgba(88, 216, 178, 0.24), transparent 60%),
-    rgba(23, 34, 47, 0.04);
-}
-
-.quick-links-grid :deep(.link-card-media.is-fallback) {
+.actions {
+  position: relative;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background:
-    radial-gradient(90% 90% at 18% 0%, rgba(255, 182, 201, 0.5), transparent 60%),
-    radial-gradient(90% 90% at 100% 100%, rgba(167, 243, 208, 0.45), transparent 62%),
-    linear-gradient(145deg, #fdf6ee, #f5f1fb);
+  margin-right: -0.42rem;
+  align-self: center;
 }
-
-.quick-links-grid :deep(.link-card-media.is-fallback::before) {
+.actions button {
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 36px;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+.actions button:hover {
+  background: #3935560c;
+  color: var(--tone);
+}
+.star[aria-pressed='true'],
+.star:hover {
+  color: #bf7807;
+}
+.fa-check {
+  color: #217353;
+}
+.collections:not(.compact) .pictured .symbol {
+  display: none;
+}
+.collections:not(.compact) .pictured .card-body {
+  padding: 1rem;
+  gap: 0.24rem;
+}
+.collections:not(.compact) .personal article {
+  min-height: 9rem;
+}
+.collections:not(.compact) .personal article::before {
   content: '';
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(rgba(23, 34, 47, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(23, 34, 47, 0.045) 1px, transparent 1px);
-  background-size: 28px 28px;
-  opacity: 0.7;
+  pointer-events: none;
+  background:
+    radial-gradient(#8375af50 1px, transparent 1px) 0 0/12px 12px,
+    var(--tint);
+  mask-image: radial-gradient(ellipse 48% 66% at 68% 50%, black, transparent);
 }
-
-.quick-links-grid :deep(.link-card-glyph) {
-  position: relative;
-  z-index: 1;
-  font-family: var(--font-ui);
-  font-size: 2.9rem;
-  font-weight: 300;
-  line-height: 1;
-  color: rgba(23, 34, 47, 0.34);
-  transform: translateY(-2px);
-  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.quick-links-grid :deep(.link-card:hover .link-card-glyph) {
-  transform: translate(3px, -5px);
-}
-
-.quick-links-grid :deep(.link-card-no) {
+.collections:not(.compact) .personal .cover {
   position: absolute;
-  top: 12px;
-  right: 14px;
-  z-index: 2;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(23, 34, 47, 0.26);
-  color: rgba(255, 253, 248, 0.9);
-  font-family: var(--font-ui);
-  font-size: 0.56rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  inset: 0 0 0 44%;
+  height: auto;
+  mask-image: radial-gradient(ellipse 52% 65% at 57% 50%, black 28%, transparent);
 }
-
-.quick-links-grid :deep(.link-card-body) {
-  padding: 17px 18px 18px;
+.collections:not(.compact) .personal .symbol {
+  order: 1;
+  position: absolute;
+  right: 6%;
+  top: 10%;
+  background: none;
+  font-size: 7rem;
+  opacity: 0.24;
+  transform: rotate(12deg);
+  width: auto;
+  height: auto;
+  pointer-events: none;
 }
-
-.quick-links-grid :deep(.link-card-title) {
-  margin-bottom: 6px;
-  font-size: 1.06rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: var(--ql-text);
+.collections:not(.compact) .personal .card-body {
+  isolation: isolate;
+  padding: 1.2rem 1.35rem;
+  display: block;
 }
-
-.quick-links-grid :deep(.link-card-url) {
-  font-size: 0.72rem;
-  letter-spacing: 0.01em;
-  color: rgba(23, 34, 47, 0.44);
+.collections:not(.compact) .personal strong {
+  font-size: 1.2rem;
 }
-
-.quick-links-grid :deep(.link-empty) {
-  grid-column: 1 / -1;
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  background: rgba(253, 249, 242, 0.8);
-  box-shadow: 0 16px 36px rgba(23, 34, 47, 0.1);
+.collections:not(.compact) .personal .actions {
+  margin: 0.9rem 0 0 -0.24rem;
+  gap: 0.42rem;
+  width: fit-content;
 }
-
-@media (max-width: 1100px) {
-  .quick-links-head {
-    gap: 18px;
+.toast {
+  position: fixed;
+  bottom: 5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.6rem 1.4rem;
+  border-radius: 20px;
+  color: white;
+  background: #233149;
+  z-index: 1200;
+  box-shadow: 0 8px 24px #19213333;
+}
+p {
+  color: var(--rose);
+  padding: 0 0 1rem;
+}
+.compact .grid {
+  grid-template-columns: 1fr;
+  gap: 0.46rem;
+}
+.compact .card-body {
+  padding: 0.62rem 1rem;
+}
+.compact .symbol {
+  width: 2.36rem;
+  height: 2.36rem;
+  font-size: 1.1rem;
+}
+.compact a {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  justify-content: space-between;
+}
+.compact a span {
+  margin: 0;
+}
+@media (min-width: 1281px) {
+  .collections:not(.compact) .friends .grid {
+    display: flex;
+    flex-wrap: wrap;
   }
-
-  .quick-links-grid {
+  .collections:not(.compact) .friends article {
+    flex: 1 1 30%;
+    min-width: 0;
+    max-width: calc(50% - 0.46rem);
+  }
+}
+@media (max-width: 1280px) {
+  .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-
-@media (max-width: 760px) {
-  .quick-links-section {
-    padding: 84px 14px 40px;
-  }
-
-  .quick-links-head {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
-    margin-bottom: 20px;
-  }
-
-  .quick-links-head-copy {
-    flex: 0 0 auto;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .quick-links-title {
-    font-size: 2.1rem;
-  }
-
-  .quick-links-meta {
-    margin-top: 8px;
-  }
-
-  .quick-links-tabs {
-    flex: none;
-    justify-content: flex-start;
-    flex-wrap: nowrap;
-    width: calc(100vw - 28px);
-    margin: 0 -14px;
-    padding: 2px 14px 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .quick-links-tabs::-webkit-scrollbar {
-    display: none;
-  }
-
-  .quick-links-tab {
-    flex: 0 0 auto;
-    height: 36px;
-  }
-
-  .quick-links-grid {
+@media (max-width: 720px) {
+  .grid,
+  .personal .grid,
+  .Study .grid {
     grid-template-columns: 1fr;
-    gap: 16px;
   }
-
-  .quick-links-grid :deep(.link-card-media) {
-    height: 152px;
+  .cover {
+    height: 9rem;
   }
-
-  .quick-links-fab {
-    display: none !important;
+  .actions button {
+    width: 44px;
+    height: 40px;
+    font-size: 1.1rem;
+  }
+  strong {
+    font-size: 1.16rem;
+  }
+  a span {
+    font-size: 0.94rem;
+  }
+  .compact a {
+    display: block;
+  }
+  .compact a span {
+    margin-top: 0.24rem;
+  }
+  .collections:not(.compact) .personal .actions {
+    margin-top: 0.65rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  article,
+  img {
+    transition: none;
+  }
+  article:hover img {
+    transform: none;
   }
 }
 </style>

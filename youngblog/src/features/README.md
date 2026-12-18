@@ -19,11 +19,11 @@ features/<feature>/
 | `home` | `/` | `HomeView.vue` | 首页：Hero、资料卡、推荐、最近更新、卡片墙 |
 | `blog-detail` | `/blog/:id` | `BlogDetailView.vue` | 文章阅读：目录、正文增强、导出、沉浸模式 |
 | `archive` | `/archive` | `ArchiveView.vue` | 时间轴归档与学习 / 娱乐筛选 |
-| `categories` | `/categories` | `CategoriesView.vue` | 领域 / 科目 / 主题三级筛选（卡片堆 + 云图） |
+| `categories` | `/categories` | `CategoriesView.vue` | 领域 / 科目 / 主题三级筛选、文章目录与云图 |
 | `series` | `/series` | `SeriesView.vue` | 系列与章节陈列、右侧面板 |
 | `about` | `/about` | `AboutView.vue` | 关于页，按语言加载 Markdown |
 | `announcements` | `/announcements` | `AnnouncementsView.vue` | 公告列表 |
-| `quick-links` | `/quick-links` | `QuickLinksView.vue` | 友链 / 工具卡片与分类滚轮 |
+| `quick-links` | `/quick-links` | `QuickLinksView.vue` | 站点分组、搜索与本地收藏 |
 | `not-found` | `/404`、`/:pathMatch(.*)*` | `NotFoundView.vue` | 未知路由与无效文章链接的 404 落地页 |
 
 ## 新增功能域

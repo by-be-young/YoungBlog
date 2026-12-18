@@ -69,6 +69,7 @@ src/
 │   └── series / about / announcements / quick-links
 └── shared/            跨域复用
     ├── components / layout
+    │   └── DirectoryLandscape.vue / DirectoryShell.vue  分类和快捷链接共用题图与目录布局
     ├── composables / stores
     └── utils
 ```

@@ -5,7 +5,7 @@
       <h1 class="series-page-title">{{ t('series_page_title') }}</h1>
 
       <!-- 主内容区：点击「查看内容」后陈列所选章节下的各节 -->
-      <div class="series-stage__main" ref="contentRef">
+      <div class="series-stage__main" ref="contentRef" data-page-enter>
         <div v-if="!ready" class="series-stage__state">{{ t('series_loading') }}</div>
         <div v-else-if="seriesList.length === 0" class="series-stage__state">
           {{ t('series_empty') }}
@@ -126,7 +126,7 @@
       </aside>
 
       <!-- 底部横向时间轴 -->
-      <div v-if="seriesList.length" class="series-dock">
+      <div v-if="seriesList.length" class="series-dock" data-page-enter>
         <div
           ref="dockRef"
           class="series-dock__track"

@@ -572,7 +572,7 @@ body::-webkit-scrollbar-thumb:hover {
 }
 
 /* ==================================================
-   归档/分类/链接页：毛玻璃效果
+   归档、分类、系列、快捷链接、公告和 404 页共用的毛玻璃背景
    （由 App.vue 根据路由给 .slideshow 绑定 .is-frosted）
    ================================================== */
 .slideshow.is-frosted {
@@ -597,28 +597,8 @@ body::-webkit-scrollbar-thumb:hover {
         radial-gradient(circle at 18% 16%, rgba(255, 255, 255, 0.22), transparent 48%),
         radial-gradient(circle at 82% 20%, rgba(255, 255, 255, 0.16), transparent 42%),
         linear-gradient(120deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.16));
-    backdrop-filter: blur(3px) saturate(1.05);
     -webkit-backdrop-filter: blur(3px) saturate(1.05);
-}
-
-/* ==================================================
-   系列页：强毛玻璃蒙版
-   （由 App.vue 根据路由给 .slideshow 绑定 .is-series）
-   ================================================== */
-.slideshow.is-series::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    pointer-events: none;
-    background:
-        linear-gradient(135deg,
-            rgba(255, 255, 255, 0.2) 0%,
-            rgba(255, 182, 201, 0.12) 32%,
-            rgba(154, 215, 255, 0.14) 64%,
-            rgba(167, 243, 208, 0.12) 100%);
-    backdrop-filter: blur(14px) saturate(1.08);
-    -webkit-backdrop-filter: blur(14px) saturate(1.08);
+    backdrop-filter: blur(3px) saturate(1.05);
 }
 
 /* ==================================================

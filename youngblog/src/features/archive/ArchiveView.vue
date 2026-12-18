@@ -1,7 +1,7 @@
 <template>
     <main class="archive-page">
         <section class="archive-section">
-            <header class="arc-hero">
+            <header class="arc-hero" data-page-enter>
                 <p class="arc-eyebrow">
                     <span>ARCHIVE</span>
                     <i aria-hidden="true"></i>
@@ -23,7 +23,7 @@
                 </div>
             </header>
 
-            <div class="arc-command">
+            <div class="arc-command" data-page-enter>
                 <div class="arc-filter-row" role="group">
                     <button v-for="filter in filters" :key="filter.key" class="arc-filter-btn"
                         :class="{ active: currentFilter === filter.key }" type="button" :data-filter="filter.key"
@@ -38,7 +38,7 @@
                 </button>
             </div>
 
-            <div class="arc-year-tabs" role="tablist" :aria-label="i18n.currentTranslations.archive_by_year">
+            <div class="arc-year-tabs" data-page-enter role="tablist" :aria-label="i18n.currentTranslations.archive_by_year">
                 <button v-for="year in archiveYears" :key="year.year" class="arc-year-tab"
                     :class="{ active: activeYear === year.year }" type="button" role="tab"
                     :aria-selected="activeYear === year.year" @click="scrollToYear(year.year)">
@@ -47,7 +47,7 @@
                 </button>
             </div>
 
-            <div class="archive-layout">
+            <div class="archive-layout" data-page-enter>
                 <div class="archive-main">
                     <div class="archive-timeline arc-index" :class="{ drum: isDesktopDrum }" ref="timelineRef"
                         @scroll="onTimelineScroll">
